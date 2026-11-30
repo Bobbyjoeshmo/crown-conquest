@@ -81,6 +81,8 @@ main { display: grid; grid-template-columns: 296px minmax(0, 1fr) 380px; min-hei
 .land:focus-visible { outline: none; stroke: #fff; stroke-width: 3; }
 .st-yours { fill: var(--st-yours); } .st-ally { fill: var(--st-ally); } .st-friend { fill: var(--st-friend); }
 .st-neutral { fill: var(--st-neutral); } .st-free { fill: var(--st-free); } .st-enemy, .st-rebel { fill: url(#pwar); } .st-unknown { fill: url(#pfog); }
+.siegering { fill: none; stroke: #ff6b52; stroke-width: 3; stroke-dasharray: 7 5; stroke-linejoin: round; pointer-events: none; }
+.sw.siege { background: none; border: 2px dashed #ff6b52; }
 .selring { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linejoin: round; pointer-events: none; }
 .tname { font: italic 700 16px var(--map); fill: #14110a; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: rgba(255, 250, 235, 0.5); stroke-width: 2.6px; stroke-linejoin: round; }
 .tcount { font: 700 14px var(--ui); fill: #14110a; pointer-events: none; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: rgba(255, 250, 235, 0.45); stroke-width: 2.2px; }
@@ -220,6 +222,8 @@ table.led th { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.0
 .sheetbox { width: min(640px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 22px 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); max-height: 100%; overflow-y: auto; }
 .hero { text-align: center; padding: 4px 0 10px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
 .hero .logo { width: 118px; height: auto; }
+.hero.small .logo { width: 64px; }
+.sheetbox .hero.small h2 { font-family: var(--display); font-weight: 400; font-size: 40px; color: var(--brass); }
 .sheetbox .hero h2 { font-family: var(--brand); font-weight: 700; font-size: clamp(40px, 9vw, 68px); line-height: 1; letter-spacing: 0.01em; margin: 2px 0 4px; }
 .hero h2 i { font-family: var(--display); font-style: normal; font-weight: 400; color: var(--paper); font-size: 0.8em; padding: 0 4px; }
 .hero .tagline { font-family: var(--display); font-size: 22px; color: var(--muted); letter-spacing: 0.04em; }
@@ -624,7 +628,7 @@ function makeGeometry(seed) {
 
 /* ===== Crown & Conquest — rules: state, economy, armies, battles, diplomacy ===== */
 let S = null, GEO = null;
-const COST = { recruitW: 5, recruitM: 4, scoutT: 8, scoutC: 20, explore: 10, spy: 25, capMoney: 60, capMat: 20 };
+const COST = { sabotage: 35, recruitW: 5, recruitM: 4, scoutT: 8, scoutC: 20, explore: 10, spy: 25, capMoney: 60, capMat: 20 };
 const BASE_PRICE = { food: 1, materials: 1.6, weapons: 3.2 };
 const AREAS = ['agriculture', 'production', 'military', 'education'];
 const RES = ['money', 'food', 'materials', 'weapons'];
@@ -641,9 +645,16 @@ const dkey = (a, b) => a < b ? a + '-' + b : b + '-' + a;
 function dip(a, b) { const k = dkey(a, b); return S.dip[k] || (S.dip[k] = { war: false, trade: false, pact: false, since: 0, truce: 0, loss: {} }); }
 const rel = (a, b) => Math.round(S.rel[dkey(a, b)] || 0);
 function addRel(a, b, d) { const k = dkey(a, b); S.rel[k] = clamp((S.rel[k] || 0) + d, -100, 100); }
-const power = ci => owned(ci).reduce((s, t) => s + t.army.n * t.army.q, 0);
+/* Every territory holds its owner's army (t.army) and, in wartime, may host allied detachments (t.guests).
+   A "force" is whichever of these belongs to a given realm. */
+function force(t, ci) { return t.owner === ci ? t.army : (t.guests || []).find(g => g.c === ci) || null; }
+const forceSites = ci => S.terr.filter(t => { const f = force(t, ci); return f && f.n > 0; });
+const power = ci => S.terr.reduce((s, t) => { const f = force(t, ci); return s + (f ? f.n * f.q : 0); }, 0);
+/* Allied soldiers may cross and stand in each other's land only while both realms are at war with a common enemy. */
+function canHost(t, ci) { return ci >= 0 && t.owner >= 0 && t.owner !== ci && S.civs[t.owner].alive && S.civs[ci].alive && dip(t.owner, ci).pact && enemiesOf(ci).some(e => dip(t.owner, e).war); }
+const passable = (t, ci) => t.owner === ci || canHost(t, ci);
 const bump = (t, d) => { t.opinion = clamp(t.opinion + d, 0, 100); };
-const armyTotal = ci => owned(ci).reduce((s, t) => s + t.army.n, 0);
+const armyTotal = ci => S.terr.reduce((s, t) => { const f = force(t, ci); return s + (f ? f.n : 0); }, 0);
 const alive = () => S.civs.filter(c => c.alive);
 const enemiesOf = ci => alive().filter(c => c.id !== ci && dip(ci, c.id).war).map(c => c.id);
 const alliesOf = ci => alive().filter(c => c.id !== ci && dip(ci, c.id).pact).map(c => c.id);
@@ -840,9 +851,23 @@ function status(t) {
 const STATUS_LABEL = { yours: 'Yours', ally: 'Allied', friend: 'Friendly', neutral: 'Neutral', free: 'Independent', enemy: 'Enemy', rebel: 'Rebels', unknown: 'Unexplored' };
 
 /* ---------- economy ---------- */
+/* Happy people work harder: output runs from x0.6 at opinion 0, through x1.0 at 50, to x1.4 at 100. */
+const moodMult = t => 0.6 + 0.8 * t.opinion / 100;
+/* How many recruits a territory can supply in one season. */
+const RECRUIT_T = { plains: 1, valley: 0.95, coast: 0.9, forest: 1, hills: 1.1, mountains: 1.15, steppe: 1.3, desert: 0.85, marsh: 0.85 };
+const RECRUIT_WHY = { plains: 'farm folk', valley: 'millers and boatmen, slow to leave home', coast: 'fishers who would rather sail than march', forest: 'woodsmen', hills: 'hardy miners', mountains: 'tough mountain folk', steppe: 'born horsemen', desert: 'few and scattered', marsh: 'few and sickly' };
+function recruitInfo(t) {
+  const terr = RECRUIT_T[t.terrain] || 1, mood = clamp(0.35 + t.opinion / 80, 0.35, 1.5), kin = 0.55 + 0.45 * ((t.owner >= 0 && t.cult[t.owner]) || 0);
+  const total = Math.floor(t.pop * 0.07 * terr * mood * kin / 10) * 10;
+  return { cap: Math.max(0, total - (t.drafted || 0)), total, terr, mood, kin };
+}
+function recruitWhy(t) {
+  const r = recruitInfo(t), pct = x => (x >= 1 ? '+' : '−') + Math.round(Math.abs(x - 1) * 100) + '%';
+  return `${fmt(t.pop)} people; ${RECRUIT_WHY[t.terrain]} ${pct(r.terr)}; ${t.opinion >= 60 ? 'willing' : t.opinion >= 40 ? 'grudging' : 'resentful'} subjects ${pct(r.mood)}; ${r.kin >= 0.9 ? 'your own folk' : 'partly a conquered people'} ${pct(r.kin)}`;
+}
 function terrYield(t) {
   const c = S.civs[t.owner], T = TERRAINS[t.terrain];
-  const op = 0.55 + 0.45 * t.opinion / 100, cap = c.capital === t.id ? 1.25 : 1, edu = 1 + 0.04 * c.lv.education;
+  const op = 0.9 * moodMult(t), cap = c.capital === t.id ? 1.25 : 1, edu = 1 + 0.04 * c.lv.education;
   const taxF = clamp(1 - (c.tax - 20) * 0.012, 0.5, 1.25);
   const fam = k => c.lore && c.lore.res === k ? 1.15 : 1;
   return {
@@ -869,13 +894,44 @@ function price(res, buy, ci) {
   return S.market[res] * (buy ? (hasTrade ? 1.08 : 1.15) : (hasTrade ? 0.92 : 0.85));
 }
 const value = bundle => RES.reduce((s, k) => s + (Math.max(0, +bundle[k] || 0)) * (k === 'money' ? 1 : S.market[k]), 0);
-function mergeArmy(t, n, q, fresh) {
-  const a = t.army;
+function mergeArmy(t, n, q, fresh) { mergeInto(t.army, n, q, fresh); }
+function mergeInto(a, n, q, fresh) {
   a.q = a.n + n > 0 ? (a.n * a.q + n * q) / (a.n + n) : q;
   a.n += n; if (fresh) a.fresh = Math.min(a.n, a.fresh + n);
 }
 
 /* ---------- actions (shared by player and rival courts). Each returns {ok, msg} ---------- */
+function addGuest(t, ci, n, q, fresh) {
+  let g = force(t, ci);
+  if (!g) { g = { c: ci, n: 0, q, b: 0, fresh: 0 }; (t.guests || (t.guests = [])).push(g); }
+  mergeInto(g, n, q, fresh); return g;
+}
+/* Soldiers who can no longer stay where they are march to their realm's nearest territory. */
+function sendHome(ci, n, q, near) {
+  if (n <= 0 || ci < 0 || !S.civs[ci].alive) return null;
+  const seen = new Set([near]), queue = [near];
+  while (queue.length) { const x = S.terr[queue.shift()]; if (x.owner === ci) { mergeArmy(x, n, q, false); return x; } x.nb.forEach(m => { if (!seen.has(m)) { seen.add(m); queue.push(m); } }); }
+  return null;
+}
+function cleanGuests(t, quiet) {
+  if (!t.guests || !t.guests.length) return;
+  t.guests = t.guests.filter(g => {
+    if (g.n <= 0 || g.c === t.owner || !S.civs[g.c].alive) return false;
+    if (canHost(t, g.c)) return true;
+    const home = sendHome(g.c, g.n, g.q, t.id);
+    if (!quiet && home && (g.c === P || t.owner === P)) log('news', g.c === P ? `Your ${fmt(g.n)} soldiers in ${t.name} may no longer stay there and march home to ${home.name}.` : `${S.civs[g.c].short}'s ${fmt(g.n)} soldiers leave ${t.name} and march home.`);
+    return false;
+  });
+}
+/* Siege lines that have stood for at least a full turn around a bunkered territory. */
+function besiegers(t) {
+  const out = [];
+  t.nb.forEach(n => { const o = S.terr[n]; [o.army].concat(o.guests || []).forEach(f => {
+    const ci = f === o.army ? o.owner : f.c;
+    if (f.sg && f.sg.to === t.id && f.n >= 50 && ci >= 0 && S.turn > f.sg.since && t.owner !== ci && (t.owner < 0 || dip(ci, t.owner).war)) out.push({ ci, f, from: o });
+  }); });
+  return out;
+}
 const A = {
   set_tax(ci, rate) {
     const c = S.civs[ci]; rate = clamp(Math.round(+rate), 5, 50);
@@ -899,9 +955,9 @@ const A = {
     const c = S.civs[ci], t = S.terr[tid]; n = Math.round(+n);
     if (!t || t.owner !== ci) return { ok: false, msg: 'You can only raise soldiers in your own territory.' };
     if (!(n >= 10)) return { ok: false, msg: 'Tell me how many soldiers to raise (at least 10).' };
-    const cap = Math.max(0, Math.floor(t.pop * 0.08) - t.drafted);
+    const cap = recruitInfo(t).cap;
     const afford = Math.floor(Math.min(c.res.weapons / COST.recruitW, c.res.materials / COST.recruitM) * 100);
-    if (n > cap) return { ok: false, msg: `${t.name} can spare only ${fmt(cap)} more recruits this season.` };
+    if (n > cap) return { ok: false, msg: `${t.name} can spare only ${fmt(cap)} more recruits this season (${recruitWhy(t)}).` };
     const w = Math.ceil(n * COST.recruitW / 100), m = Math.ceil(n * COST.recruitM / 100);
     if (c.res.weapons < w || c.res.materials < m) return { ok: false, msg: `Raising ${fmt(n)} soldiers needs ${w} weapons and ${m} materials. You have ${fmt(c.res.weapons)} weapons and ${fmt(c.res.materials)} materials, enough for about ${fmt(afford)}.` };
     c.res.weapons -= w; c.res.materials -= m; t.pop -= n; t.drafted += n;
@@ -922,37 +978,63 @@ const A = {
     return { ok: true, msg: `The army in ${t.name} drills hard (−${m} money, −${w} weapons). They are now level ${levelOf(t.army.q)} (${qualityLabel(t.army.q)}).` };
   },
   move(ci, from, to, n) {
-    const a = S.terr[from], b = S.terr[to];
-    if (!a || !b || a.owner !== ci) return { ok: false, msg: 'Armies can only march out of your own territory.' };
-    if (b.owner !== ci) return { ok: false, msg: `${b.name} is not yours. To enter it you must attack it.` };
+    const a = S.terr[from], b = S.terr[to], fa = a ? force(a, ci) : null;
+    if (!a || !b || !fa || fa.n < 1) return { ok: false, msg: `You have no soldiers in ${a ? a.name : 'that place'} to march.` };
+    if (b.owner !== ci && !canHost(b, ci)) return { ok: false, msg: b.owner >= 0 && dip(ci, b.owner).pact ? `${b.name} belongs to your ally ${S.civs[b.owner].short}. Your soldiers may cross allied land only while you are both at war with the same enemy.` : `${b.name} is not yours. To enter it you must attack it.` };
     if (!a.nb.includes(to)) return { ok: false, msg: `${a.name} and ${b.name} do not share a border. March through the territories in between, one per turn.` };
-    if (a.army.b !== 0) return { ok: false, msg: `The army in ${a.name} is ${bunkerLabel(a.army.b)} and cannot march until it has left its bunkers.` };
-    const can = a.army.n - a.army.fresh;
+    if (fa.b) return { ok: false, msg: `The army in ${a.name} is ${bunkerLabel(fa.b)} and cannot march until it has left its bunkers.` };
+    if (fa.sg) return { ok: false, msg: `The army in ${a.name} is besieging ${S.terr[fa.sg.to].name}. It can only attack ${S.terr[fa.sg.to].name}; lift the siege to march anywhere else.` };
+    const can = fa.n - fa.fresh;
     if (n === 'all') n = can; n = Math.round(+n);
     if (!(n >= 1)) return { ok: false, msg: can < 1 ? `No soldiers in ${a.name} are free to march this turn.` : 'How many soldiers should march?' };
     if (n > can) return { ok: false, msg: `Only ${fmt(can)} soldiers in ${a.name} can march this turn (new arrivals and recruits must rest).` };
-    a.army.n -= n; mergeArmy(b, n, a.army.q, true);
-    return { ok: true, msg: `${fmt(n)} soldiers march from ${a.name} to ${b.name}.` };
+    fa.n -= n;
+    if (b.owner === ci) mergeArmy(b, n, fa.q, true); else addGuest(b, ci, n, fa.q, true);
+    if (fa !== a.army && fa.n <= 0) a.guests = a.guests.filter(g => g !== fa);
+    if (b.owner === P && ci !== P) log('news', `${S.civs[ci].short}'s ${fmt(n)} soldiers march into your ${b.name}, crossing your lands to fight your common enemy.`);
+    return { ok: true, msg: b.owner === ci ? `${fmt(n)} soldiers march from ${a.name} to ${b.name}.` : `${fmt(n)} soldiers march into ${b.name}, land of your ally ${S.civs[b.owner].short}. From there they can strike at your common enemy.` };
   },
   attack(ci, from, to, n) {
-    const a = S.terr[from], b = S.terr[to];
-    if (!a || !b || a.owner !== ci) return { ok: false, msg: 'An attack must set out from your own territory.' };
+    const a = S.terr[from], b = S.terr[to], fa = a ? force(a, ci) : null;
+    if (!a || !b || !fa || fa.n < 1) return { ok: false, msg: 'An attack must set out from a territory where you have soldiers.' };
     if (b.owner === ci) return { ok: false, msg: `${b.name} is already yours.` };
     if (!a.nb.includes(to)) return { ok: false, msg: `${a.name} does not border ${b.name}. You can only attack a neighbouring territory.` };
     if (b.owner >= 0 && !dip(ci, b.owner).war) return { ok: false, msg: `You are not at war with ${S.civs[b.owner].short}. Declare war first${dip(ci, b.owner).pact ? ' (and you would have to break your pact)' : ''}.` };
-    if (a.army.b !== 0) return { ok: false, msg: `The army in ${a.name} is ${bunkerLabel(a.army.b)} and cannot attack.` };
-    const can = a.army.n - a.army.fresh;
+    if (fa.b) return { ok: false, msg: `The army in ${a.name} is ${bunkerLabel(fa.b)} and cannot attack.` };
+    if (fa.sg && fa.sg.to !== to) return { ok: false, msg: `The army in ${a.name} is besieging ${S.terr[fa.sg.to].name} and can attack nothing else. Lift the siege first.` };
+    const can = fa.n - fa.fresh;
     if (n === 'all') n = can; n = Math.round(+n);
     if (!(n >= 50)) return { ok: false, msg: can < 50 ? `Fewer than 50 soldiers in ${a.name} are free to attack this turn.` : 'An assault needs at least 50 soldiers.' };
     if (n > can) return { ok: false, msg: `Only ${fmt(can)} soldiers in ${a.name} can attack this turn.` };
     const rep = battle(ci, from, to, n);
+    if (fa !== a.army && fa.n <= 0) a.guests = (a.guests || []).filter(g => g !== fa);
     return { ok: true, msg: rep.text, battle: rep };
+  },
+  besiege(ci, from, to) {
+    const a = S.terr[from], d = S.terr[to], fa = a ? force(a, ci) : null;
+    if (!a || !d || !fa || fa.n < 50) return { ok: false, msg: `You need at least 50 soldiers in ${a ? a.name : 'a neighbouring territory'} to lay a siege.` };
+    if (!a.nb.includes(to)) return { ok: false, msg: `${a.name} does not border ${d.name}. Siege lines must be dug right next to the walls.` };
+    if (d.owner === ci) return { ok: false, msg: `${d.name} is yours.` };
+    if (d.owner >= 0 && !dip(ci, d.owner).war) return { ok: false, msg: `You are not at war with ${S.civs[d.owner].short}.` };
+    if (d.army.b === 0) return { ok: false, msg: `The defenders of ${d.name} have not dug in. A siege only pays against bunkered defenders; attack it directly.` };
+    if (fa.b) return { ok: false, msg: `The army in ${a.name} must leave its own bunkers before it can lay a siege.` };
+    if (fa.sg) return { ok: false, msg: `The army in ${a.name} is already besieging ${S.terr[fa.sg.to].name}.` };
+    fa.sg = { to, since: S.turn };
+    if (d.owner === P) log('news', `${S.civs[ci].short} is digging siege lines around your ${d.name} from ${a.name}. From next turn your bunkers there will protect far less.`);
+    return { ok: true, msg: `The army in ${a.name} digs siege lines around ${d.name}. From next turn its bunkers protect it far less (defence bonus ×1.6 falls to ×1.24). While the siege lasts, the army in ${a.name} can only attack ${d.name}; lift the siege to march elsewhere.` };
+  },
+  lift_siege(ci, from) {
+    const a = S.terr[from], fa = a ? force(a, ci) : null;
+    if (!fa || !fa.sg) return { ok: false, msg: `Your army in ${a ? a.name : 'that territory'} is not besieging anything.` };
+    const was = S.terr[fa.sg.to].name; delete fa.sg;
+    return { ok: true, msg: `The army in ${a.name} lifts the siege of ${was} and is free to march again.` };
   },
   bunker(ci, tid) {
     const t = S.terr[tid];
     if (!t || t.owner !== ci || t.army.n < 1) return { ok: false, msg: 'There is no army of yours there to dig in.' };
     if (t.army.b === 2) return { ok: false, msg: `The army in ${t.name} is already bunkered.` };
     if (t.army.b === 1) return { ok: false, msg: `The army in ${t.name} is already digging in.` };
+    if (t.army.sg) return { ok: false, msg: `The army in ${t.name} is besieging ${S.terr[t.army.sg.to].name}; it cannot dig in as well. Lift the siege first.` };
     t.army.b = 1;
     return { ok: true, msg: `The army in ${t.name} begins digging in. The works will be complete next turn (defence ×1.6); until they break camp they cannot march.` };
   },
@@ -994,24 +1076,30 @@ const A = {
 };
 
 /* ---------- battles ---------- */
-function defenceOf(t, armyN, armyQ) {
+function defenceOf(t, armyN, armyQ, attacker) {
   const T = TERRAINS[t.terrain];
   const militia = t.owner >= 0 ? Math.round(t.pop * 0.012 * (t.opinion / 100)) : 0;
-  const bun = t.army.b === 2 ? 1.6 : (t.army.b === 1 || t.army.b === 3) ? 1.2 : 1;
+  const bunRaw = t.army.b === 2 ? 1.6 : (t.army.b === 1 || t.army.b === 3) ? 1.2 : 1;
+  const sieged = bunRaw > 1 && besiegers(t).length > 0, bun = sieged ? 1 + (bunRaw - 1) * 0.4 : bunRaw;
+  const helpers = attacker == null ? [] : (t.guests || []).filter(g => g.n > 0 && attacker >= 0 && dip(g.c, attacker).war);
+  const gStr = helpers.reduce((s, g) => s + g.n * g.q, 0);
   const capB = t.owner >= 0 && S.civs[t.owner].capital === t.id ? 1.15 : 1;
-  return { militia, bun, capB, ter: T.def, strength: ((armyN == null ? t.army.n : armyN) * (armyQ == null ? t.army.q : armyQ) + militia) * T.def * bun * capB };
+  return { militia, bun, bunRaw, sieged, helpers, gStr, capB, ter: T.def, strength: ((armyN == null ? t.army.n : armyN) * (armyQ == null ? t.army.q : armyQ) + gStr + militia) * T.def * bun * capB };
 }
 function odds(sa, sd) { if (sd <= 0) return 1; const s = sa / (sa + sd); return clamp(s * s / (s * s + (1 - s) * (1 - s)), 0.06, 0.94); }
 function battle(ci, from, to, n) {
-  const a = S.terr[from], d = S.terr[to], defOwner = d.owner, qa = a.army.q, dq = d.army.q, defWho = holder(d);
-  const def = defenceOf(d), sa = n * qa, sd = def.strength, p = odds(sa, sd), defN = d.army.n;
-  a.army.n -= n;
+  const a = S.terr[from], d = S.terr[to], fa = force(a, ci), defOwner = d.owner, qa = fa.q, dq = d.army.q, defWho = holder(d);
+  const def = defenceOf(d, null, null, ci), sa = n * qa, sd = def.strength, p = odds(sa, sd), helpers = def.helpers;
+  const armyN = d.army.n, defN = armyN + helpers.reduce((s, g) => s + g.n, 0);
+  const gStart = helpers.map(g => ({ c: g.c, n: g.n }));
+  fa.n -= n;
   const win = sd <= 0 || rnd() < p;
   const ratio = clamp(0.4 + (win ? sd / sa : sa / Math.max(1, sd)), 0.4, 1.3);
   const wl = (0.06 + rnd() * 0.16) * ratio, ll = 0.35 + rnd() * 0.3;
   let aLoss = Math.round(n * (win ? wl : ll)), dLoss = Math.round(defN * (win ? ll : wl));
   if (sd <= 0) { aLoss = 0; dLoss = 0; }
-  const aLeft = Math.max(0, n - aLoss), dLeft = Math.max(0, defN - dLoss);
+  const share = x => defN ? Math.round(dLoss * x / defN) : 0;
+  const aLeft = Math.max(0, n - aLoss), dLeft = Math.max(0, armyN - share(armyN));
   if (defOwner >= 0) { const dd = dip(ci, defOwner); dd.loss[ci] = (dd.loss[ci] || 0) + aLoss; dd.loss[defOwner] = (dd.loss[defOwner] || 0) + dLoss; }
   let retreat = null;
   if (win) {
@@ -1019,26 +1107,30 @@ function battle(ci, from, to, n) {
       const opts = d.nb.map(x => S.terr[x]).filter(x => x.owner === defOwner).sort((x, y) => y.army.n - x.army.n);
       if (opts.length) { mergeArmy(opts[0], dLeft, seasoned(dq), true); retreat = opts[0].name; }
     }
+    helpers.forEach(g => { sendHome(g.c, Math.max(0, g.n - share(g.n)), seasoned(g.q), d.id); g.n = 0; });
     d.army = { n: aLeft, q: seasoned(qa), b: 0, fresh: aLeft };
   } else {
-    mergeArmy(a, aLeft, seasoned(qa), true);
+    mergeInto(fa, aLeft, seasoned(qa), true);
     d.army.n = dLeft; d.army.q = seasoned(dq);
+    helpers.forEach(g => { g.n = Math.max(0, g.n - share(g.n)); g.q = seasoned(g.q); });
   }
+  if (fa.sg && (win || fa.n < 50)) delete fa.sg;
   const att = ci === P ? 'your' : S.civs[ci].short + '\'s', defName = defOwner === P ? 'your' : defOwner < 0 ? (d.rebelOf != null ? 'the rebels\'' : 'the free militia\'s') : S.civs[defOwner].short + '\'s';
   const Att = att.charAt(0).toUpperCase() + att.slice(1);
-  const extras = [def.bun === 1.6 ? 'bunkered' : def.bun > 1 ? 'half dug-in' : '', def.ter > 1 ? TERRAINS[d.terrain].label.toLowerCase() : '', def.capB > 1 ? 'capital walls' : '', def.militia ? `${fmt(def.militia)} local militia` : ''].filter(Boolean).join(', ');
+  const extras = [def.sieged ? 'bunkers weakened by siege' : def.bun === 1.6 ? 'bunkered' : def.bun > 1 ? 'half dug-in' : '', def.ter > 1 ? TERRAINS[d.terrain].label.toLowerCase() : '', def.capB > 1 ? 'capital walls' : '', def.militia ? `${fmt(def.militia)} local militia` : ''].filter(Boolean).join(', ');
   let text;
   if (sd <= 0) text = `${Att} ${fmt(n)} soldiers march into undefended ${d.name} and raise their banner.`;
-  else text = `Battle of ${d.name}: ${att} ${fmt(n)} ${qualityLabel(qa)} soldiers (level ${levelOf(qa)}) from ${a.name} assault ${defName} ${fmt(defN)} ${qualityLabel(dq)} defenders (level ${levelOf(dq)})${extras ? ' (' + extras + ')' : ''}. Odds of success were ${Math.round(p * 100)}%. ` +
+  else text = `Battle of ${d.name}: ${att} ${fmt(n)} ${qualityLabel(qa)} soldiers (level ${levelOf(qa)}) from ${a.name}${a.owner !== ci ? ' (allied land)' : ''} assault ${defName} ${fmt(defN)} ${qualityLabel(dq)} defenders (level ${levelOf(dq)})${gStart.length ? ', helped by ' + gStart.map(g => fmt(g.n) + ' of ' + (g.c === P ? 'your' : S.civs[g.c].short + '\'s') + ' soldiers').join(' and ') : ''}${extras ? ' (' + extras + ')' : ''}. Odds of success were ${Math.round(p * 100)}%. ` +
     (win ? (ci === P ? `Victory! You take ${d.name}. ` : `${S.civs[ci].short} takes ${d.name}. `) : (ci === P ? `Defeat. Your survivors fall back to ${a.name}. ` : 'The assault is thrown back. ')) +
     `Losses: attackers ${fmt(aLoss)}, defenders ${fmt(dLoss)}. Survivors on both sides gain a level of experience.` + (win && retreat ? ` The beaten garrison retreats to ${retreat}.` : win && defOwner >= 0 && dLeft > 0 ? ' The beaten garrison scatters.' : '');
   const rep = { win, p, n, aLoss, dLoss, defN, from, to, attacker: ci, defender: defOwner, text, folk: defOwner < 0 && d.rebelOf == null };
-  if (ci === P || defOwner === P) {
+  if (ci === P || defOwner === P || gStart.some(g => g.c === P)) {
     log('battle', text);
     if (ci === P && !win) d.intel = { n: dLeft, turn: S.turn };
   } else if (d.seen && (defOwner < 0 || knows(defOwner)) && knows(ci)) {
     log('news', win ? `${S.civs[ci].short} has taken ${d.name} from ${defWho}.` : `${S.civs[ci].short} attacked ${d.name} but ${defWho} held it.`);
   }
+  else if (a.owner === P) log('news', `${S.civs[ci].short}'s soldiers march out of your ${a.name} and ${win ? 'take' : 'fail to take'} ${d.name}.`);
   if (win) capture(d, ci, defOwner);
   return rep;
 }
@@ -1046,6 +1138,7 @@ function battle(ci, from, to, n) {
 /* A territory passes out of a realm's hands into the hands of its own people. */
 function toFolk(t, prev) {
   t.owner = -1; delete t.rebelOf; t.opinion = 55; t.since = S.turn; t.unrest = 0; t.drafted = 0;
+  cleanGuests(t);
   if (prev < 0) return;
   const pc = S.civs[prev], left = owned(prev);
   if (!left.length) eliminate(prev, -1);
@@ -1093,6 +1186,7 @@ function runRaids() {
 }
 function capture(t, ci, prev) {
   t.owner = ci; t.since = S.turn; t.drafted = 0; t.unrest = 0; delete t.rebelOf;
+  cleanGuests(t);
   t.opinion = clamp(Math.round(24 + 36 * (t.cult[ci] || 0)), 15, 62);
   if (prev >= 0) {
     const pc = S.civs[prev], left = owned(prev);
@@ -1154,7 +1248,7 @@ function makePeace(a, b) {
 function sign(a, b, deal) {
   const d = dip(a, b);
   if (deal === 'peace') return makePeace(a, b);
-  if (deal === 'trade_deal') { d.trade = true; addRel(a, b, 8); }
+  if (deal === 'trade_deal') { d.trade = true; d.tradeSince = S.turn; addRel(a, b, 8); }
   if (deal === 'military_pact') { d.pact = true; addRel(a, b, 10); }
   const nm = deal === 'trade_deal' ? 'a trade agreement' : 'a military pact';
   if (a === P || b === P) { reveal(); checkVictory(); }
@@ -1169,8 +1263,13 @@ function willing(ci) {
   out.trade_deal = d.war ? no('you are at war') : d.trade ? no('a trade agreement is already in force') : r >= tThr ? yes() : no(`relations are ${r}; they would need to reach ${tThr}`);
   const myEnemies = enemiesOf(P), shared = myEnemies.some(e => dip(ci, e).war);
   const alliedToEnemy = myEnemies.find(e => dip(ci, e).pact);
-  const pThr = Math.round(50 - (shared ? 15 : 0) - (pp > cp * 1.8 ? 8 : 0) + (c.aggr > 0.6 && pp < cp * 0.7 ? 10 : 0) + diff().dip);
-  out.military_pact = d.war ? no('you are at war') : d.pact ? no('a pact is already in force') : alliedToEnemy != null ? no(`they are allied to your enemy ${S.civs[alliedToEnemy].short}`) : r >= pThr ? yes() : no(`relations are ${r}; they would need to reach ${pThr}`);
+  const pThr = Math.round(62 - (shared ? 12 : 0) - (pp > cp * 1.8 ? 6 : 0) + (c.aggr > 0.6 && pp < cp * 0.7 ? 10 : 0) + (c.honor >= 0.8 ? 5 : 0) + diff().dip);
+  const proven = shared || (d.trade && S.turn - (d.tradeSince || 0) >= 4);
+  out.military_pact = d.war ? no('you are at war') : d.pact ? no('a pact is already in force') : alliedToEnemy != null ? no(`they are allied to your enemy ${S.civs[alliedToEnemy].short}`)
+    : alliesOf(ci).length >= 2 ? no('they already have as many sworn allies as they can defend')
+    : d.truce > S.turn ? no('the ink on your peace treaty is barely dry')
+    : !proven ? no(d.trade ? `they want to see your trade agreement honoured for ${4 - (S.turn - (d.tradeSince || 0))} more season(s) first, unless you share an enemy` : 'they will not swear to fight beside a stranger: first keep a trade agreement for four seasons, or share a common enemy')
+    : r >= pThr ? yes() : no(`relations are ${r}; they would need to reach ${pThr}`);
   if (!d.war) out.peace = no('you are not at war');
   else {
     const turns = S.turn - d.since, mine = d.loss[ci] || 0, theirs = d.loss[P] || 0;
@@ -1198,9 +1297,10 @@ function gift(ci, res, n) {
   if (!RES.includes(res) || !(n >= 1)) return { ok: false, msg: 'Name a gift: an amount of money, food, materials or weapons.' };
   if (me.res[res] < n) return { ok: false, msg: `You do not have ${fmt(n)} ${res} to give.` };
   me.res[res] -= n; c.res[res] += n;
-  const room = Math.max(0, 15 - c.gifted), gain = Math.min(room, value({ [res]: n }) / 5);
-  c.gifted += gain; addRel(P, ci, gain);
-  return { ok: true, msg: `You send ${fmt(n)} ${res} to ${c.short}. ${gain >= 1 ? `Relations improve by ${Math.round(gain)} (now ${rel(P, ci)}).` : 'They accept it, but more gifts this season will not move them further.'}` };
+  /* Gifts win favour slowly: at most 8 points a season, and less and less as gifts pile up (fatigue fades by a fifth each season). */
+  const room = Math.max(0, 8 - c.gifted), gain = Math.min(room, value({ [res]: n }) / 6 / (1 + (c.fatigue || 0) / 20));
+  c.gifted += gain; c.fatigue = (c.fatigue || 0) + gain; addRel(P, ci, gain);
+  return { ok: true, msg: `You send ${fmt(n)} ${res} to ${c.short}. ${gain >= 1 ? `Relations improve by ${Math.round(gain)} (now ${rel(P, ci)}).` : (c.gifted >= 8 ? 'They accept it, but more gifts this season will not move them further.' : 'They accept it, but they have had so many gifts lately that it barely moves them.')}` };
 }
 
 /* ---------- diplomats to the free folk ---------- */
@@ -1211,6 +1311,7 @@ function joinKingdom(t) {
   const men = t.army.n;
   t.owner = P; t.army.fresh = men; t.army.b = 0; t.opinion = 64; t.since = S.turn; t.unrest = 0; t.intel = null; delete t.rebelOf;
   if (S.raids) S.raids = S.raids.filter(r => r.from !== t.id);
+  cleanGuests(t);
   S.queue = S.queue.filter(q => !(q.kind === 'envoy' && q.terr === t.id));
   reveal(); checkVictory();
   return men;
@@ -1290,6 +1391,28 @@ function explore() {
   reveal();
   return { ok: true, msg: `Explorers chart ${ring.length} new territor${ring.length > 1 ? 'ies' : 'y'}: ${ring.map(t => `${t.name} (${holder(t)})`).join(', ')}.` };
 }
+/* Sabotage: a costly, unreliable blow against a garrison or its earthworks. */
+function sabotage(tid) {
+  const me = S.civs[P], t = S.terr[tid];
+  if (!t || !t.seen) return { ok: false, msg: 'Your agents cannot find a place that is not on your maps.' };
+  if (t.owner === P) return { ok: false, msg: `${t.name} is yours.` };
+  if (!t.army.n) return { ok: false, msg: `There is no garrison in ${t.name} to sabotage.` };
+  if (t.sabTurn === S.turn) return { ok: false, msg: `Your agents have already tried their luck in ${t.name} this season.` };
+  if (me.res.money < COST.sabotage) return { ok: false, msg: `Sabotage costs ${COST.sabotage} money for bribes, powder and silence.` };
+  me.res.money -= COST.sabotage; t.sabTurn = S.turn;
+  const who = holder(t), x = rnd(), caught = rnd() < 0.3, out = [];
+  if (x < 0.27) {
+    if (t.army.b && rnd() < 0.65) { t.army.b = 0; out.push(`Your saboteurs fire the timber props of the earthworks at ${t.name}. The bunkers collapse, and its defenders must dig in all over again.`); }
+    else { const k = Math.max(10, Math.round(t.army.n * (0.07 + rnd() * 0.08) / 10) * 10); t.army.n = Math.max(0, t.army.n - k); if (t.owner >= 0) S.civs[t.owner].res.weapons = Math.floor(S.civs[t.owner].res.weapons * 0.9); out.push(`Poisoned wells and a fire in the armoury at ${t.name} cost ${who} about ${fmt(k)} soldiers${t.owner >= 0 ? ' and a tenth of their weapons' : ''}.`); }
+  } else out.push(`Your agents in ${t.name} find no chance to strike; the guards are too watchful.`);
+  if (caught) {
+    if (t.owner >= 0) { addRel(P, t.owner, -15); const c = S.civs[t.owner]; out.push(`Worse, one was caught and confessed. ${c.short} is furious (relations ${rel(P, t.owner)}).`); if (!dip(P, t.owner).war && rel(P, t.owner) < -30 && rnd() < c.aggr * 0.5) { declareWar(t.owner, P); out.push(`${c.short} declares war in revenge!`); } }
+    else { t.army.n += 60; out.push('Worse, one was caught, and the free folk have doubled their watch.'); }
+  }
+  const msg = out.join(' ');
+  S.intel.push({ turn: S.turn, x: msg });
+  return { ok: true, msg };
+}
 function spy(ci) {
   const me = S.civs[P], c = S.civs[ci];
   if (!c || !c.alive || !c.met) return { ok: false, msg: 'You have not met that civilization.' };
@@ -1302,7 +1425,7 @@ function spy(ci) {
     S.intel.push({ turn: S.turn, x: msg }); return { ok: true, msg };
   }
   const faulty = x < 0.38;
-  let plan = c.plan && S.terr[c.plan.from].owner === ci && S.terr[c.plan.to].owner !== ci ? c.plan : null;
+  let plan = c.plan && force(S.terr[c.plan.from], ci) && S.terr[c.plan.to].owner !== ci ? c.plan : null;
   if (faulty) {
     const opts = []; owned(ci).forEach(t => t.nb.forEach(n => { if (S.terr[n].owner !== ci && (!plan || n !== plan.to)) opts.push({ from: t.id, to: n }); }));
     plan = (plan && rnd() < 0.3) || !opts.length ? null : pick(opts);
@@ -1324,7 +1447,7 @@ function beginTurn() {
   alive().forEach(c => {
     const inc = income(c.id), wars = enemiesOf(c.id).length;
     RES.forEach(k => { c.res[k] += inc[k]; });
-    c.gifted = 0; c.charm = 0;
+    c.gifted = 0; c.charm = 0; c.fatigue = (c.fatigue || 0) * 0.8;
     let starving = false, unpaid = false;
     if (c.res.food < 0) { c.res.food = 0; starving = true; }
     if (c.res.money < 0) { c.res.money = 0; unpaid = true; }
@@ -1340,6 +1463,7 @@ function beginTurn() {
       t.opinion = clamp(t.opinion + (target - t.opinion) * 0.22, 0, 100);
       t.pop = Math.max(500, Math.round(t.pop * (1 + 0.012 * (t.opinion / 60) * (starving ? -1 : 1))));
     });
+    S.terr.forEach(t => (t.guests || []).forEach(g => { if (g.c !== c.id) return; if (starving) g.n = Math.floor(g.n * 0.92); if (unpaid) g.n = Math.floor(g.n * 0.95); g.fresh = 0; }));
     if (c.id === P && starving) log('news', 'Your granaries are empty. Hungry soldiers desert and the people grow angry.');
     if (c.id === P && unpaid) log('news', 'The treasury is empty. Unpaid soldiers slip away in the night.');
   });
@@ -1362,6 +1486,15 @@ function beginTurn() {
     else if (pc.capital === t.id) { left.sort((x, y) => y.pop - x.pop); pc.capital = left[0].id; if (prev === P) log('news', `Your court has fled to ${left[0].name}.`); }
     if (prev === P) reveal();
   });
+  if (!S.auto) reveal();   // a kingdom that has grown up to your border is met, whether or not you went looking
+  // allied detachments, siege lines and promises
+  S.terr.forEach(t => cleanGuests(t));
+  S.terr.forEach(t => [t.army].concat(t.guests || []).forEach(f => {
+    if (!f.sg) return;
+    const ci = f === t.army ? t.owner : f.c, d = S.terr[f.sg.to];
+    if (ci < 0 || f.n < 50 || d.owner === ci || (d.owner >= 0 && !dip(ci, d.owner).war)) { if (ci === P) log('news', `The siege of ${d.name} from ${t.name} is over.`); delete f.sg; }
+  }));
+  if (!S.auto) checkPromises();
   if (!S.over && !S.auto) randomEvent();
   // relations drift
   const L = S.terr.length, list = alive();
@@ -1398,35 +1531,76 @@ function threatAt(ci, t) {
 const isFront = (ci, t) => t.nb.some(n => { const o = S.terr[n].owner; return o !== ci && !(o >= 0 && dip(ci, o).pact); });
 function botTargets(ci) {
   const c = S.civs[ci], out = [];
-  owned(ci).forEach(a => {
-    if (a.army.b !== 0) return;
-    const can = a.army.n - a.army.fresh;
+  forceSites(ci).forEach(a => {
+    const f = force(a, ci); if (f.b) return;
+    const can = f.n - f.fresh, guest = a.owner !== ci;
     a.nb.forEach(n => {
       const d = S.terr[n];
       if (d.owner === ci || (d.owner >= 0 && !dip(ci, d.owner).war)) return;
-      const other = a.nb.some(m => m !== n && S.terr[m].owner >= 0 && S.terr[m].owner !== ci && dip(ci, S.terr[m].owner).war && S.terr[m].army.n > 0);
-      const keep = Math.max(c.capital === a.id ? 200 : 0, Math.round(a.army.n * (other ? 0.35 : 0.1)));
-      const send = Math.max(0, Math.min(can, a.army.n - keep));
-      const sd = defenceOf(d).strength * (0.88 + rnd() * 0.24), T = TERRAINS[d.terrain];
+      if (f.sg && f.sg.to !== n) return;
+      const other = !guest && a.nb.some(m => m !== n && S.terr[m].owner >= 0 && S.terr[m].owner !== ci && dip(ci, S.terr[m].owner).war && S.terr[m].army.n > 0);
+      const keep = guest ? 0 : Math.max(c.capital === a.id ? 200 : 0, Math.round(f.n * (other ? 0.35 : 0.1)));
+      const send = Math.max(0, Math.min(can, f.n - keep));
+      const def = defenceOf(d, null, null, ci), sd = def.strength * (0.9 + rnd() * 0.2);
+      const sdSiege = def.bunRaw > 1 && !def.sieged ? sd / def.bun * (1 + (def.bunRaw - 1) * 0.4) : sd, T = TERRAINS[d.terrain];
       const val = (d.owner >= 0 ? 1.3 : 1) * (d.owner >= 0 && S.civs[d.owner].capital === d.id ? 1.4 : 1) * (0.6 + (T.food + T.materials) / 40);
-      out.push({ from: a.id, to: n, send, p: send >= 100 ? odds(send * a.army.q, sd) : 0, val, potential: odds(Math.max(0, a.army.n - keep) * a.army.q, sd) });
+      out.push({ from: a.id, to: n, send, p: send >= 100 ? odds(send * f.q, sd) : 0, pSiege: send >= 100 ? odds(send * f.q, sdSiege) : 0, siegeable: def.bunRaw > 1 && !def.sieged && !f.sg, val, potential: odds(Math.max(0, f.n - keep) * f.q, sd) });
     });
   });
   return out;
 }
-function stepToward(ci, start, isGoal) {
+/* The next step from start toward the nearest territory that satisfies isGoal, through the realm's own land
+   (or, with pass, also through allies' land that it may cross). */
+function stepToward(ci, start, isGoal, pass) {
   const prev = {}; prev[start] = -1; const q = [start];
   while (q.length) {
     const a = q.shift();
     if (a !== start && isGoal(S.terr[a])) { let x = a; while (prev[x] !== start) x = prev[x]; return x; }
-    S.terr[a].nb.forEach(n => { if (S.terr[n].owner === ci && !(n in prev)) { prev[n] = a; q.push(n); } });
+    S.terr[a].nb.forEach(n => { const o = S.terr[n]; if ((pass ? passable(o, ci) : o.owner === ci) && !(n in prev)) { prev[n] = a; q.push(n); } });
   }
   return null;
 }
+function passReach(ci) {
+  const seen = new Set(), q = owned(ci).map(t => t.id);
+  q.forEach(x => seen.add(x));
+  while (q.length) { const a = q.shift(); S.terr[a].nb.forEach(n => { if (!seen.has(n) && passable(S.terr[n], ci)) { seen.add(n); q.push(n); } }); }
+  return seen;
+}
+/* How many soldiers a territory must keep at home, given who stands across its borders. */
+function garrisonNeed(ci, t) {
+  let need = t.id === S.civs[ci].capital ? 200 : 50;
+  t.nb.forEach(n => {
+    const o = S.terr[n]; if (o.owner === ci) return;
+    if (o.owner < 0) { need = Math.max(need, Math.round(o.army.n * 0.4)); return; }
+    if (dip(ci, o.owner).pact) return;
+    const war = dip(ci, o.owner).war, foe = o.army.n * o.army.q;
+    need = Math.max(need, Math.round(foe * (war ? 0.9 : rel(ci, o.owner) < -10 ? 0.5 : 0.25)));
+  });
+  return Math.min(need, t.army.n);
+}
+/* One objective at a time: the most valuable, least defended hostile territory the realm can reach,
+   and the territory (its own, or an ally's) where it will gather its soldiers to strike. */
+function chooseGoal(ci) {
+  const c = S.civs[ci], wars = enemiesOf(ci), planned = c.warPlan && S.civs[c.warPlan.j].alive ? c.warPlan.j : null;
+  const hostile = d => d.owner !== ci && (d.owner >= 0 ? dip(ci, d.owner).war || d.owner === planned : !wars.length && planned == null && S.turn >= 5);
+  const reach = passReach(ci); let best = null;
+  S.terr.forEach(d => {
+    if (!hostile(d)) return;
+    const stages = d.nb.map(n => S.terr[n]).filter(x => reach.has(x.id) && !(x.owner === ci && x.army.b));
+    if (!stages.length) return;
+    const T = TERRAINS[d.terrain], val = (d.owner >= 0 ? 1.4 : 1) * (d.owner >= 0 && S.civs[d.owner].capital === d.id ? 1.5 : 1) * (0.6 + (T.food + T.materials) / 40);
+    const score = val / (defenceOf(d, null, null, ci).strength + 300);
+    const here = x => { const f = force(x, ci); return f ? f.n : 0; };
+    const stage = stages.sort((x, y) => here(y) - here(x) || (y.owner === ci) - (x.owner === ci))[0];
+    if (!best || score > best.score) best = { to: d.id, stage: stage.id, score };
+  });
+  return best;
+}
+const borderPower = (x, y) => S.terr.reduce((s, t) => s + (t.owner === x && t.nb.some(n => S.terr[n].owner === y) ? t.army.n * t.army.q : 0), 0);
 function botTurn(ci) {
   const c = S.civs[ci]; if (!c.alive) return;
   let mine = owned(ci); if (!mine.length) return;
-  const inc = income(ci), wars = enemiesOf(ci);
+  const inc = income(ci), wars = enemiesOf(ci), arming = wars.length || c.warPlan;
   // --- economy
   if (c.res.food < 15 || inc.food < 0) { const n = Math.min(60, Math.floor(c.res.money / price('food', true, ci) / 2)); if (n > 5) A.trade(ci, 'buy', 'food', n); }
   const avgOp = mine.reduce((s, t) => s + t.opinion, 0) / mine.length;
@@ -1434,55 +1608,64 @@ function botTurn(ci) {
   else if (avgOp < 45 && c.tax > 12) A.set_tax(ci, c.tax - 4);
   else if (c.res.money > 260 && c.tax > 20) A.set_tax(ci, c.tax - 2);
   ['food', 'materials'].forEach(k => { if (c.res[k] > 260) A.trade(ci, 'sell', k, 80); });
-  const w = [['agriculture', inc.food < 8 ? 3 : 1], ['production', c.res.materials < 30 ? 2 : 1], ['military', 0.6 + c.aggr * 1.5 + (wars.length ? 1 : 0)], ['education', 0.9]];
+  const w = [['agriculture', inc.food < 8 ? 3 : 1], ['production', c.res.materials < 30 ? 2 : 1], ['military', 0.6 + c.aggr * 1.5 + (arming ? 1 : 0)], ['education', 0.9]];
   let x = rnd() * w.reduce((s, e) => s + e[1], 0), area = w[0][0];
   for (const e of w) { if ((x -= e[1]) <= 0) { area = e[0]; break; } }
-  if (c.res.money >= investCost(c, area) + (wars.length ? 60 : 25)) A.invest(ci, area);
-  if (wars.length && c.res.money > 120 && c.res.weapons < 20) A.trade(ci, 'buy', 'weapons', 15);
+  if (c.res.money >= investCost(c, area) + (arming ? 60 : 25)) A.invest(ci, area);
+  if (arming && c.res.money > 120 && c.res.weapons < 20) A.trade(ci, 'buy', 'weapons', 15);
   // --- recruit and drill
-  let n = Math.floor(Math.min(c.res.weapons / COST.recruitW, c.res.materials / COST.recruitM) * (wars.length ? 0.9 : 0.35 + c.aggr * 0.35)) * 100;
+  let n = Math.floor(Math.min(c.res.weapons / COST.recruitW, c.res.materials / COST.recruitM) * (wars.length ? 0.8 : c.warPlan ? 0.6 : 0.3 + c.aggr * 0.3)) * 100;
   if (inc.food - n / 100 < -4) n = Math.max(0, Math.floor(inc.food + 4)) * 100;
   if (n >= 100) {
-    const spot = mine.slice().sort((a, b) => threatAt(ci, b) - threatAt(ci, a) || (b.id === c.capital) - (a.id === c.capital))[0];
-    n = Math.min(n, Math.floor((spot.pop * 0.08 - spot.drafted) / 100) * 100);
-    if (n >= 100) A.recruit(ci, spot.id, n);
+    const plan = c.plan && S.terr[c.plan.from].owner === ci ? S.terr[c.plan.from] : null;
+    const spots = mine.slice().sort((a, b) => (b === plan) - (a === plan) || threatAt(ci, b) - threatAt(ci, a) || (b.id === c.capital) - (a.id === c.capital));
+    let used = 0;
+    for (const spot of spots) { const k = Math.min(n, Math.floor(recruitInfo(spot).cap / 100) * 100); if (k >= 100) { A.recruit(ci, spot.id, k); n -= k; used++; } if (n < 100 || used >= (wars.length ? 2 : 1)) break; }
   }
   if (c.res.money > 140) { const big = mine.slice().sort((a, b) => b.army.n - a.army.n)[0]; if (big.army.q < 1.1 - 1e-6) A.train(ci, big.id); }
   // --- attacks
-  const thr = 0.64 - 0.1 * c.aggr; let attacks = 0; const maxA = wars.length ? 2 : 1;
+  const thr = 0.62 - 0.08 * c.aggr; let attacks = 0; const maxA = wars.length ? 3 : 1;
+  const mayExpand = () => S.turn >= 6 && S.turn - (c.cool.expand || -9) >= 3;
+  const allowed = tg => S.terr[tg.to].owner >= 0 || mayExpand();
+  const strike = tg => { const free = S.terr[tg.to].owner < 0; A.attack(ci, tg.from, tg.to, tg.send); attacks++; if (free) c.cool.expand = S.turn; };
   if (c.plan) {
     const tg = botTargets(ci).find(t => t.from === c.plan.from && t.to === c.plan.to);
-    if (tg && tg.send >= 100 && tg.p >= thr - 0.06 && (S.terr[tg.to].owner >= 0 || (S.turn >= 6 && S.turn - (c.cool.expand || -9) >= 3))) { const free = S.terr[tg.to].owner < 0; A.attack(ci, tg.from, tg.to, tg.send); attacks++; if (free) c.cool.expand = S.turn; }
+    if (tg && tg.send >= 100 && tg.p >= thr - 0.06 && allowed(tg)) strike(tg);
     c.plan = null;
   }
-  const mayExpand = () => S.turn >= 6 && S.turn - (c.cool.expand || -9) >= 3;
   while (attacks < maxA && !S.over) {
-    const tg = botTargets(ci).filter(t => t.send >= 100 && t.p >= thr && (S.terr[t.to].owner >= 0 || mayExpand())).sort((a, b) => b.p * b.val - a.p * a.val)[0];
+    const tg = botTargets(ci).filter(t => t.send >= 100 && t.p >= thr && allowed(t)).sort((a, b) => b.p * b.val - a.p * a.val)[0];
     if (!tg) break;
-    const free = S.terr[tg.to].owner < 0;
-    A.attack(ci, tg.from, tg.to, tg.send); attacks++;
-    if (free) c.cool.expand = S.turn;
+    strike(tg);
   }
   if (S.over || !c.alive) return;
+  // --- sieges: dig in around a bunkered enemy that is too strong to storm today
+  forceSites(ci).forEach(a => { const f = force(a, ci); if (f.sg && S.turn - f.sg.since > 5) A.lift_siege(ci, a.id); });
+  const sg = botTargets(ci).filter(t => t.siegeable && S.terr[t.to].owner >= 0 && t.p < thr && t.pSiege >= thr - 0.05).sort((a, b) => b.pSiege - a.pSiege)[0];
+  if (sg) A.besiege(ci, sg.from, sg.to);
   // --- posture
   mine = owned(ci);
   mine.forEach(t => {
+    if (t.army.sg) return;
     const enemy = Math.max(0, ...t.nb.map(k => { const o = S.terr[k]; return o.owner >= 0 && o.owner !== ci && dip(ci, o.owner).war ? o.army.n * o.army.q : 0; }));
     const me = t.army.n * t.army.q;
     if (t.army.b === 0 && t.army.n >= 100 && enemy > me * 1.3) t.army.b = 1;
     else if (t.army.b === 2 && enemy < me * 0.7) t.army.b = 3;
   });
+  // --- gather the army where it will strike next, marching through allied land if need be
+  const goal = chooseGoal(ci);
   mine.forEach(t => {
-    if (t.army.b !== 0) return;
-    const can = t.army.n - t.army.fresh; if (can < 50) return;
-    if (!isFront(ci, t)) { const step = stepToward(ci, t.id, g => isFront(ci, g)); if (step != null) A.move(ci, t.id, step, can); }
-    else if (wars.length && warThreat(ci, t) === 0 && can >= 150) {
-      const hot = t.nb.map(k => S.terr[k]).filter(o => o.owner === ci && warThreat(ci, o) > 0).sort((a, b) => warThreat(ci, b) - warThreat(ci, a))[0];
-      if (hot) A.move(ci, t.id, hot.id, Math.floor(can * 0.7));
-    }
+    if (t.army.b || t.army.sg) return;
+    const spare = Math.min(t.army.n - t.army.fresh, t.army.n - garrisonNeed(ci, t)); if (spare < 50) return;
+    if (goal && t.id !== goal.stage) { const step = stepToward(ci, t.id, g => g.id === goal.stage, true); if (step != null) { A.move(ci, t.id, step, spare); return; } }
+    if (!isFront(ci, t)) { const step = stepToward(ci, t.id, g => isFront(ci, g)); if (step != null) A.move(ci, t.id, step, spare); }
   });
-  const next = botTargets(ci).filter(t => t.potential >= thr - 0.05).sort((a, b) => b.potential * b.val - a.potential * a.val)[0];
-  c.plan = next ? { from: next.from, to: next.to } : null;
+  forceSites(ci).filter(a => a.owner !== ci).forEach(a => {
+    const f = force(a, ci), can = f.n - f.fresh;
+    if (f.sg || can < 50 || !goal || a.id === goal.stage) return;
+    const step = stepToward(ci, a.id, g => g.id === goal.stage, true); if (step != null) A.move(ci, a.id, step, can);
+  });
+  c.plan = goal ? { from: goal.stage, to: goal.to } : null;
 }
 function wantsPeace(a, b) {
   const d = dip(a, b), turns = S.turn - d.since, A_ = S.civs[a];
@@ -1509,15 +1692,24 @@ function botDiplomacy(ci) {
     const tThr = 10 - 25 * c.trade;
     if (!d.trade && r >= tThr && rnd() < 0.18) { if (toHuman) propose(ci, 'trade_deal'); else if (r >= 10 - 25 * o.trade) sign(ci, j, 'trade_deal'); }
     const conflict = enemiesOf(ci).some(e => dip(j, e).pact) || enemiesOf(j).some(e => dip(ci, e).pact);
-    if (!d.pact && r >= 52 && alliesOf(ci).length < 2 && !conflict && rnd() < 0.14) { if (toHuman) propose(ci, 'military_pact'); else if (alliesOf(j).length < 2) sign(ci, j, 'military_pact'); }
+    if (!d.pact && alliesOf(ci).length < 2 && !conflict && rnd() < 0.12) { if (toHuman) { if (willing(ci).military_pact.ok) propose(ci, 'military_pact'); } else if (r >= 55 && alliesOf(j).length < 2) sign(ci, j, 'military_pact'); }
     const pc = power(ci), pj = power(j), wars = enemiesOf(ci).length, grudge = S.turn - c.grudge < 4;
     const dominant = owned(j).length > L * 0.4;
-    if (!d.pact && d.truce <= S.turn && bordering(ci, j) && wars < (c.aggr > 0.6 ? 2 : 1) && (!toHuman || S.turn >= diff().grace)
-      && (pc > pj * (grudge ? 1.0 : 1.25) || (dominant && pc > pj * 0.6)) && (r < -5 || (c.aggr > 0.7 && r < 25) || dominant)
-      && (dominant || enemiesOf(j).length < (toHuman && S.turn < 25 ? 1 : 2))) {
-      const prob = 0.05 + c.aggr * 0.18 + (r < -40 ? 0.15 : 0) + (grudge ? 0.25 : 0) - (d.trade ? 0.08 : 0) + (dominant ? 0.1 : 0);
-      if (rnd() < prob * (toHuman ? diff().war * (S.turn < 30 ? 0.6 : 1) : 1)) { declareWar(ci, j); continue; }
-    }
+    /* A realm that means war first gathers its soldiers on the border, then declares once it is clearly stronger there. */
+    if (c.warPlan && c.warPlan.j === j && (d.pact || d.truce > S.turn || !bordering(ci, j))) c.warPlan = null;
+    const eligible = !d.pact && d.truce <= S.turn && bordering(ci, j) && wars < (c.aggr > 0.6 ? 2 : 1) && (!toHuman || S.turn >= diff().grace)
+      && (pc > pj * (grudge ? 0.8 : 0.95) || dominant) && (r < -5 || (c.aggr > 0.7 && r < 25) || dominant)
+      && (dominant || enemiesOf(j).length < (toHuman && S.turn < 25 ? 1 : 2));
+    if (eligible) {
+      const local = borderPower(ci, j), theirs = borderPower(j, ci), ready = local > theirs * 1.35 && pc > pj * 0.9;
+      if (c.warPlan && c.warPlan.j === j) {
+        if (ready || (S.turn - c.warPlan.since >= 6 && local > theirs * 1.1)) { c.warPlan = null; declareWar(ci, j); continue; }
+        if (S.turn - c.warPlan.since >= 10) c.warPlan = null;
+      } else if (!c.warPlan) {
+        const prob = 0.06 + c.aggr * 0.2 + (r < -40 ? 0.15 : 0) + (grudge ? 0.25 : 0) - (d.trade ? 0.08 : 0) + (dominant ? 0.1 : 0);
+        if (rnd() < prob * (toHuman ? diff().war : 1)) { if (ready && rnd() < 0.4) { declareWar(ci, j); continue; } c.warPlan = { j, since: S.turn }; }
+      }
+    } else if (c.warPlan && c.warPlan.j === j && d.war) c.warPlan = null;
     if (toHuman && !d.pact && c.aggr > 0.5 && S.turn >= 5 && bordering(ci, j) && pc > pj * 1.5 && r < 15 && rnd() < 0.09 * diff().war) {
       const amount = Math.max(15, Math.round(Math.min(S.civs[P].res.money * 0.3, 80) / 5) * 5);
       propose(ci, 'tribute', { amount });
@@ -1614,6 +1806,73 @@ const PETITIONS = {
     t => `It is a hundred years since ${t.name} got its charter. We would mark it with a feast, if the crown would help with the ale.`,
     t => `The young people of ${t.name} want dancing and the old ones want an excuse to drink. A fair would please them all.`], ask: 'wants permission and funds for a town fair', grant: { money: 12, food: 8 }, label: 'Fund the fair (12 money, 8 food)' },
 };
+/* Judgements: petitions with no right answer, only trade-offs. Gold cannot settle them. */
+const DILEMMAS = {
+  deserter: { ask: 'begs mercy for a son who deserted your army', say: [t => `My son ran from your army after his first battle. He is hiding in our hayloft in ${t.name}, shaking like a leaf. The law says deserters hang. I am begging you to spare him.`,
+      t => `Your sergeant in ${t.name} caught my boy on the road home from the front. He has him in irons and means to hang him at dawn. He is sixteen.`],
+    opts: [{ label: 'Pardon him', key: / (pardon|spare|forgive|mercy|free|release|let him go) /, fx: { town: 7, realm: -1 }, reply: ['You mean it? Bless you. I will never forget this.', 'So there is mercy in this court after all.'], note: 'Soldiers elsewhere grumble that deserters go free.' },
+      { label: 'Send him back to the ranks', key: / (ranks|serve|army|back to|regiment|fight again) /, fx: { town: -2, men: 10 }, reply: ['Back to the slaughter, then. At least he lives.', 'I suppose that is a kind of mercy.'] },
+      { label: 'The law must be kept', key: / (law|hang|execute|punish|example|justice) /, fx: { town: -12, realm: 1 }, reply: ['I understand. I wish I did not.', 'Then you are every bit as hard as they said. {town} will not forget.'], note: 'Your other subjects note that the law is kept.' }] },
+  feud: { ask: 'wants you to settle a feud over the mill-race between the miller and the farmers', say: [t => `The miller in ${t.name} has dammed the stream to turn his wheel, and now the fields downstream are dust. The farmers have taken up flails. Somebody will be killed before harvest unless you judge it.`,
+      t => `There is a war over water in ${t.name}. The miller says the race is his by charter; the farmers say the stream is God's. Both sent me to hear your judgement.`],
+    opts: [{ label: 'Side with the farmers', key: / (farmer|farmers|fields|open the|break the dam) /, fx: { town: 3, food: 12, money: -6 }, reply: ['The fields will drink again. That is fair.', 'Well. The miller will sulk, but the bread will be cheaper.'], note: 'The mill stands idle; flour must be bought this season.' },
+      { label: 'Side with the miller', key: / (miller|charter|mill) /, fx: { town: -4, money: 14 }, reply: ['The charter is the charter, I suppose.', 'So the rich man wins again. Of course he does.'], note: 'The mill pays its dues in full.' },
+      { label: 'Pay for a second channel (25 materials)', key: / (channel|both|dig|second|compromise|canal) /, fx: { town: 8, materials: -25 }, reply: ['Both sides satisfied? I did not think it possible!', 'Clever. Even the miller is smiling, and he never smiles.'] }] },
+  relic: { ask: 'reports that monks have found a saint\'s bones and want a shrine', say: [t => `The brothers at ${t.name} have dug up the bones of a saint under the old chapel. Pilgrims are already coming. The abbot asks for a proper shrine.`,
+      t => `A ploughman near ${t.name} turned up a reliquary with a saint's finger in it, and now the whole town wants a shrine and the abbot wants it more.`],
+    opts: [{ label: 'Fund a shrine (20 materials, 10 money)', key: / (shrine|fund|build|honour|honor) /, fx: { town: 8, realm: 1, materials: -20, money: -10 }, reply: ['A shrine! The pilgrims will bring luck and trade both.', 'Well, that is generous of you.'] },
+      { label: 'Leave it to the monks', key: / (leave|monks|abbot|their own|not my) /, fx: { town: -2 }, reply: ['I see. The monks will manage, I suppose.', 'As you like. The monks will remember.'] },
+      { label: 'Bring the relic to the capital', key: / (capital|bring|take it|cathedral|court) /, fx: { town: -10, capital: 6 }, reply: ['You would rob us of our saint? For your capital?', 'So {town} loses its saint so the capital can gawk at it.'], note: 'The capital rejoices at its new relic.' }] },
+  reeve: { ask: 'accuses the local reeve of cheating with false weights', say: [t => `Your reeve in ${t.name} weighs our grain with a thumb on the scale. We pay a third more than we owe and he grows fat on the difference.`,
+      t => `Everyone in ${t.name} knows the reeve's weights are false. We have one of them here, filed hollow. What will you do about him?`],
+    opts: [{ label: 'Dismiss the reeve', key: / (dismiss|sack|remove|replace|throw out) /, fx: { town: 8, money: -10 }, reply: ['Good riddance! We will pay honest dues gladly.', 'Finally. Though the next one will probably be no better.'], note: 'Collections fall this season while a new reeve is found.' },
+      { label: 'Fine him and keep him', key: / (fine|keep him|warn|pay back) /, fx: { town: 3, money: 20 }, reply: ['A fine is something, I suppose.', 'So he pays a little and goes on cheating. Wonderful.'] },
+      { label: 'The reeve keeps his post', key: / (ignore|nothing|trust|keeps|stays|no proof) /, fx: { town: -8, money: 5 }, reply: ['Then we will pay, and grumble, as always.', 'Of course. The crown looks after its own thieves.'] }] },
+  strangers: { ask: 'wants to know whether foreign merchants may open a market hall', say: [t => `Merchants from over the border want to build a market hall in ${t.name}. They bring silver, but they undercut our own traders, and some here do not like strange faces.`,
+      t => `A company of foreign traders has asked the council of ${t.name} for a charter. Half the town wants their money; the other half wants them gone.`],
+    opts: [{ label: 'Let them trade', key: / (let them|welcome|allow|yes|charter) /, fx: { town: -3, money: 25 }, reply: ['Very well. The silver will be welcome, if nothing else.', 'Our own traders will be ruined, but the crown will be richer.'] },
+      { label: 'Keep them out', key: / (keep them out|ban|refuse|out|no) /, fx: { town: 4 }, reply: ['Thank you. Our own folk will be glad of it.', 'Good. We look after our own.'] },
+      { label: 'Let them in, but tax them hard', key: / (tax|toll|duty|levy) /, fx: { town: -1, money: 40 }, reply: ['Ha! Let them pay for the privilege.', 'They will stay a season and leave, but the crown will have its silver.'] }] },
+  healer: { ask: 'reports that an old herb-woman has been accused of witchcraft', say: [t => `There is an old herb-woman in ${t.name} who set half our bones and birthed half our children. Now a fever has come and some say she cursed the wells. They want her gone, or worse.`,
+      t => `They have locked old Mother Agna in the tithe barn at ${t.name}. Some say witch; I say she saved my wife. You must judge it before the crowd does.`],
+    opts: [{ label: 'Protect her', key: / (protect|free|release|innocent|spare|defend) /, fx: { town: -5, food: 0 }, reply: ['Thank you. She is no witch, whatever they say.', 'The fools will grumble, but she will live. Thank you.'], note: 'Some in the town mutter about the crown shielding witches.' },
+      { label: 'Banish her', key: / (banish|exile|send her away|drive her) /, fx: { town: 4 }, reply: ['It is done, then. I fear we will miss her when the next child comes.', 'The crowd will be satisfied. I am not.'] },
+      { label: 'Let the elders judge her (10 money)', key: / (elders|trial|judge|hearing|court|fair) /, fx: { town: 2, money: -10 }, reply: ['A fair hearing. That is all any of us can ask.', 'A trial, then. Better than a rope.'] }] },
+};
+const PROMISE_TEXT = { taxes: 'to lower taxes by 5 points', hunger: 'to send 20 food', war: 'to end the war, or pay 15 money to the widows', culture: 'to fund their own courts and festivals (15 money)', school: 'to build a schoolhouse (20 money, 10 materials)',
+  garrison: 'to thin the garrison or pay 20 money for the damage', bandits: 'to arm a town watch (5 weapons, 5 materials)', flood: 'to send 20 food as seed grain', fair: 'to fund the fair (12 money, 8 food)' };
+const PROMISE_ALSO = { taxes: 'Lowering taxes by 5 points keeps it too.', war: 'Making peace with every enemy keeps it too.', school: 'Investing in education keeps it too.', garrison: 'Moving soldiers out until the garrison is under 8% of the people keeps it too.', bandits: 'Stationing 400 soldiers there keeps it too.' };
+function promiseMet(p) {
+  const t = S.terr[p.terr], me = S.civs[P];
+  return p.concern === 'taxes' ? me.tax <= p.tax0 - 5 : p.concern === 'war' ? !enemiesOf(P).length : p.concern === 'school' ? me.lv.education > p.edu0
+    : p.concern === 'garrison' ? t.army.n <= t.pop * 0.08 : p.concern === 'bandits' ? t.army.n >= 400 : false;
+}
+function checkPromises() {
+  if (!S.promises) S.promises = [];
+  S.promises.forEach(p => {
+    const t = S.terr[p.terr];
+    if (t.owner !== P) { p.done = true; return; }
+    if (promiseMet(p)) { bump(t, 8); p.done = true; log('event', `You promised the people of ${t.name} ${PROMISE_TEXT[p.concern]}, and they say you have kept your word. Opinion there rises to ${Math.round(t.opinion)}.`, `Promise kept in ${t.name}`); }
+    else if (S.turn >= p.due) {
+      bump(t, -14); owned(P).forEach(x => { if (x !== t) bump(x, -2); }); t.distrust = S.turn + 10; p.done = true;
+      log('event', `You promised ${t.name} ${PROMISE_TEXT[p.concern]} and did nothing. They have stopped waiting. Opinion there falls to ${Math.round(t.opinion)}, word spreads to your other towns, and ${t.name} will not believe your word for years.`, `Promise broken in ${t.name}`);
+    } else if (p.due - S.turn === 1) log('news', `The people of ${t.name} are still waiting on your promise ${PROMISE_TEXT[p.concern]}. One season is left. (Write "keep my promise to ${t.name}".)`);
+  });
+  S.promises = S.promises.filter(p => !p.done);
+}
+function keepPromise(tid) {
+  const t = S.terr[tid], me = S.civs[P], p = (S.promises || []).find(x => x.terr === tid);
+  if (!p) return fail(`You have made no promise to ${t.name}.`);
+  if (p.concern === 'taxes') { me.taxTurn = -1; const r = A.set_tax(P, me.tax - 5); if (!r.ok) return r; }
+  else if (!promiseMet(p)) {
+    const g = PETITIONS[p.concern].grant, short = RES.filter(k => (g[k] || 0) > me.res[k]);
+    if (short.length) return fail(`You cannot keep your promise to ${t.name} yet: you are short of ${short.join(' and ')}.`);
+    RES.forEach(k => { me.res[k] -= g[k] || 0; });
+  }
+  S.promises = S.promises.filter(x => x !== p); bump(t, 8);
+  return { ok: true, msg: `You keep your promise to ${t.name}: ${PROMISE_TEXT[p.concern].replace(/^to /, '')}. They had half expected you to forget. Opinion there rises to ${Math.round(t.opinion)}.` };
+}
+const tierOf = t => Math.max(0, (t.opinion >= 70 ? 3 : t.opinion >= 50 ? 2 : t.opinion >= 38 ? 1 : 0) - (S.turn < (t.distrust || 0) ? 1 : 0));
 const courtName = k => (S.court && S.court[k]) || (k === 'advisor' ? 'Advisor Aldric Varr' : 'Commander Dace Orrin');
 const fill = (line, sc) => { const x = line.replace(/\{s\}/g, sc.sire).replace(/\{town\}/g, sc.town); return x.charAt(0).toUpperCase() + x.slice(1); };
 function pickConcern(t) {
@@ -1625,7 +1884,11 @@ function pickConcern(t) {
   if (me.lv.education < 2) o.push('school');
   if (t.army.n > t.pop * 0.1) o.push('garrison');
   o.push('bandits', 'flood', 'fair');
-  return pick(o);
+  const keys = Object.keys(DILEMMAS).filter(k => k !== S.lastDilemma);
+  if (enemiesOf(P).length || armyTotal(P) > 1500) o.push('deserter');
+  o.push(...keys, ...keys.slice(0, 2));
+  const k = pick(o); if (DILEMMAS[k]) S.lastDilemma = k;
+  return k;
 }
 function sceneOpen(seed) {
   const me = S.civs[P];
@@ -1641,16 +1904,22 @@ function sceneOpen(seed) {
     const envoy = seed.kind === 'envoy';
     let t = S.terr[seed.terr]; if (!envoy && (!t || t.owner !== P)) t = owned(P)[0];
     const name = pick(CITIZEN_NAMES), job = CITIZEN_JOBS[t.terrain];
-    const tier = envoy ? 2 : t.opinion >= 70 ? 3 : t.opinion >= 50 ? 2 : t.opinion >= 38 ? 1 : 0, age = envoy ? 2 : Math.floor(rnd() * 3), native = (t.cult[P] || 0) >= 0.5;
+    const tier = envoy ? 2 : tierOf(t), age = envoy ? 2 : Math.floor(rnd() * 3), native = (t.cult[P] || 0) >= 0.5;
     const sc = { kind: seed.kind, terr: t.id, name, face: `${name}|${t.name}|${S.turn}`, terrain: t.terrain, traits: { woman: CITIZEN_WOMEN.includes(name), age }, tier, native, town: t.name,
       sire: tier === 0 && rnd() < 0.4 ? me.leader.split(' ').pop() : pick(SPEECH.honor[tier]), banner: '#6b6250', lines: [], gained: 0, settled: false };
     if (envoy) return Object.assign(sc, { role: `elder of the free folk of ${t.name}`, pending: { type: 'join' }, opening: fill(pick(SPEECH.envoy), sc) });
-    const key = pickConcern(t), pt = PETITIONS[key], parts = [fill(pick(SPEECH.greet[tier]), sc)];
+    const key = pickConcern(t), dl = DILEMMAS[key], pt = dl || PETITIONS[key], parts = [fill(pick(SPEECH.greet[tier]), sc)];
     const asides = [];
     if (age === 2) asides.push(pick(SPEECH.old)); if (age === 0) asides.push(pick(SPEECH.young));
     if (!native) asides.push(pick(SPEECH.foreign), pick(SPEECH.foreign)); else if (tier >= 2) asides.push(pick(SPEECH.kin));
     asides.push(SPEECH.trade[t.terrain]);
     if (rnd() < 0.75) parts.push(pick(asides));
+    if (dl) {
+      parts.push(pick(dl.say)(t), pick(['What is your judgement?', 'How do you rule?', 'It is yours to decide.', 'Whatever you choose, someone will be angry.']));
+      return Object.assign(sc, { role: `${job} of ${t.name}`, concern: key, dilemma: key, ask: dl.ask, opts: dl.opts.map(o => o.label), opening: parts.join(' ') });
+    }
+    const open = (S.promises || []).find(p => p.terr === t.id);
+    if (open) parts.push(`And we are still waiting on the promise you made us: ${PROMISE_TEXT[open.concern].replace(/^to /, '')}.`);
     parts.push(pick(pt.say)(t), pick(SPEECH.close[tier]));
     return Object.assign(sc, { role: `${job} of ${t.name}`, concern: key, ask: pt.ask, grantLabel: pt.label, opening: parts.join(' ') });
   }
@@ -1707,6 +1976,8 @@ function counsel() {
   const met = alive().filter(c => c.id !== P && c.met);
   const tr = met.find(c => willing(c.id).trade_deal.ok); if (tr) out.push(`${tr.short} would likely sign a trade agreement if you asked. It brings money every turn and warms relations.`);
   const pa = met.find(c => willing(c.id).military_pact.ok); if (pa) out.push(`${pa.short} trusts us enough for a military pact. Allied lands count toward winning the world together.`);
+  massing().forEach(x => out.unshift(`${x.c.short} has gathered about ${fmt(x.site.army.n)} soldiers at ${x.site.name}, on our border. That is how wars begin.`));
+  const due = (S.promises || []).filter(p => p.due - S.turn <= 2); if (due.length) out.unshift(`Your promise to ${S.terr[due[0].terr].name} falls due in ${due[0].due - S.turn} season${due[0].due - S.turn === 1 ? '' : 's'}.`);
   const foe = met.find(c => !dip(P, c.id).war && rel(P, c.id) < -25 && power(c.id) > power(P) * 1.2 && bordering(P, c.id));
   if (foe) out.unshift(`${foe.short} dislikes us (relations ${rel(P, foe.id)}) and looks stronger than we are. Gifts, a trade agreement, or allies of our own would be wise.`);
   const unseen = S.terr.filter(t => !t.seen).length;
@@ -1716,9 +1987,9 @@ function counsel() {
   return out;
 }
 function estimate(from, to) {
-  const a = S.terr[from], d = S.terr[to], can = a.army.n - a.army.fresh;
+  const a = S.terr[from], d = S.terr[to], f = force(a, P); if (!f) return null; const can = f.n - f.fresh;
   if (!d.intel || can < 50) return null;
-  return odds(can * a.army.q, defenceOf(d, d.intel.n, 1).strength);
+  return odds(can * f.q, defenceOf(d, d.intel.n, 1).strength);
 }
 function warCounsel() {
   const out = [], mine = owned(P), wars = enemiesOf(P), me = S.civs[P];
@@ -1738,8 +2009,152 @@ function warCounsel() {
   if (raw) out.push(`The troops in ${raw.name} are ${qualityLabel(raw.army.q)}. Drill would raise them to level 1; after that only battle teaches.`);
   const rep = S.intel.filter(i => S.turn - i.turn <= 1 && /Spy report/.test(i.x)).pop();
   if (rep) out.push('Our latest ' + rep.x.charAt(0).toLowerCase() + rep.x.slice(1) + ' Spies are sometimes fed lies, so weigh it.');
+  massing().forEach(x => out.splice(1, 0, `${x.c.short} is massing about ${fmt(x.site.army.n)} soldiers at ${x.site.name}, on our border.`));
   out.push(`In all we field ${fmt(armyTotal(P))} soldiers.`);
   return out;
+}
+
+/* ---------- your counsellors answer what you actually ask ---------- */
+const cap1 = x => x.charAt(0).toUpperCase() + x.slice(1);
+function massing() {   /* rival kingdoms visibly gathering soldiers on your borders */
+  return alive().filter(c => c.id !== P && c.met && !dip(P, c.id).pact && !dip(P, c.id).war).map(c => {
+    const site = owned(c.id).filter(t => t.seen && t.nb.some(n => S.terr[n].owner === P)).sort((a, b) => b.army.n - a.army.n)[0];
+    return site && borderPower(c.id, P) > borderPower(P, c.id) * 1.3 && rel(P, c.id) < 10 && site.army.n >= 400 ? { c, site } : null;
+  }).filter(Boolean);
+}
+const ADVISOR_TOPICS = [
+  ['promises', / promise| promised/], ['kingdoms', / trade agreement| pact| treaty| trust| allies| ally | kingdom| kingdoms| ruler| rulers| realm| neighbour| neighbor| enemies| enemy| friend| diplomac/],
+  ['folk', / free folk| diplomat| annex| join us| free town| independent/], ['taxes', / tax/], ['food', / food| grain| hunger| hungry| starv| harvest| granar| eat/],
+  ['people', / people| citizen| subject| happy| unhappy| unrest| revolt| opinion| mood| towns| loyal/], ['market', / market| buy| sell| price| merchant/],
+  ['money', / money| coin| gold| spend| invest| treasury| afford| income| budget| rich| poor/],
+];
+const COMMANDER_TOPICS = [
+  ['siege', / siege| besieg| bunker| dig in| walls/], ['recruits', / recruit| raise| levy| how many men| how many soldiers| how big/], ['allies', / ally| allies| pact| passage| march through| cross/], ['targets', / attack| target| conquer| invade| take | strike| how many| assault| capture| next/],
+  ['weak', / weak| defend| defence| defense| threat| danger| hold| safe| protect| vulnerable/], ['intel', / enemy| enemies| foe| know| spy| spies| scout| intelligence| massing/],
+  ['battles', / battle| fight| odds| work| win | experience| veteran| level| legendary/], ['recruits', / recruit| raise| men| soldier| army| armies| troops| levy| how big/],
+];
+function advisorTopic(k) {
+  const me = S.civs[P], inc = income(P), mine = owned(P), met = alive().filter(c => c.id !== P && c.met);
+  if (k === 'money') {
+    const val = { agriculture: inc.food + inc.upkeepFood, production: inc.materials, military: inc.weapons };
+    const gains = AREAS.map(a => {
+      const lv = me.lv[a], g = a === 'education' ? 0.04 / (1 + 0.04 * me.lv.education) * (inc.money + inc.upkeepMoney - inc.tradeMoney + (inc.food + inc.upkeepFood) * S.market.food + inc.materials * S.market.materials + inc.weapons * S.market.weapons)
+        : (a === 'military' ? 0.15 : 0.12) / (1 + (a === 'military' ? 0.15 : 0.12) * lv) * Math.max(0, val[a]) * S.market[a === 'agriculture' ? 'food' : a === 'production' ? 'materials' : 'weapons'];
+      return { a, cost: investCost(me, a), g, pay: investCost(me, a) / Math.max(0.1, g) };
+    }).sort((x, y) => x.pay - y.pay);
+    const best = inc.food < 0 ? gains.find(x => x.a === 'agriculture') : gains[0];
+    return [`We take in ${fmt(inc.money)} money a turn after paying ${fmt(inc.upkeepMoney)} in soldiers' wages${inc.tradeMoney ? ` and receiving ${fmt(inc.tradeMoney)} from trade agreements` : ''}. The treasury holds ${fmt(me.res.money)}.`,
+      `The best use of coin right now is ${best.a}: ${best.cost} money for about ${best.g.toFixed(1)} money's worth of goods a turn, so it pays for itself in about ${Math.round(best.pay)} seasons.${inc.food < 0 ? ' I put farms first because we are eating more than we grow.' : ''}`,
+      `For comparison: ${gains.filter(x => x !== best).map(x => `${x.a} ${x.cost} (pays back in ${Math.round(x.pay)})`).join(', ')}. ${me.res.money < 40 ? 'But keep a reserve: an empty treasury makes soldiers desert.' : 'Keep 30 or 40 in reserve in case of fire or war.'}`];
+  }
+  if (k === 'food') {
+    const left = inc.food < 0 ? Math.floor(me.res.food / -inc.food) : null;
+    return [`The granaries hold ${fmt(me.res.food)} food, and we ${inc.food >= 0 ? 'gain' : 'lose'} ${fmt(Math.abs(inc.food))} a turn. Our soldiers alone eat ${fmt(inc.upkeepFood)} of it.`,
+      left != null ? `At this rate the granaries are empty in ${left} season${left === 1 ? '' : 's'}. Then soldiers desert and the people turn on us. Invest in agriculture (${investCost(me, 'agriculture')} money), buy grain at ${price('food', true, P).toFixed(1)} a unit, or lower taxes, which helps the farms.`
+        : inc.food > 15 ? `We have a surplus. Sell some at market (${price('food', false, P).toFixed(1)} a unit) or keep it against a bad harvest.` : 'We are scraping by. A larger army would tip us into hunger.'];
+  }
+  if (k === 'people') {
+    const sorted = mine.slice().sort((a, b) => a.opinion - b.opinion), avg = mine.reduce((s, t) => s + t.opinion, 0) / mine.length;
+    const show = t => `${t.name} ${Math.round(t.opinion)}${t.unrest ? ` (${t.unrest} angry season${t.unrest > 1 ? 's' : ''})` : ''}${S.turn < (t.distrust || 0) ? ', and they distrust your word' : ''}`;
+    const best = sorted[sorted.length - 1];
+    return [`Across the realm the people's mood averages ${Math.round(avg)} of 100. Happy towns work harder: at ${Math.round(best.opinion)}, ${best.name} yields ${Math.round((moodMult(best) - 1) * 100)}% more than a middling town, and supplies more recruits.`,
+      `The unhappiest: ${sorted.slice(0, 3).map(show).join('; ')}.${sorted[0].opinion < 30 ? ` ${sorted[0].name} is below 30; ${revoltLimit(sorted[0])} such seasons running and it rises.` : ''}`,
+      `Taxes at ${me.tax}%, the war, and how you answer their petitions move them most. Grants please them less each time, and a broken promise costs far more than a refusal.`];
+  }
+  if (k === 'promises') {
+    const ps = S.promises || [];
+    return ps.length ? [`You have promised: ${ps.map(p => `${S.terr[p.terr].name}, ${PROMISE_TEXT[p.concern]} (${p.due - S.turn} season${p.due - S.turn === 1 ? '' : 's'} left)`).join('; ')}.`, 'Write "keep my promise to" and the town\'s name to keep one. A broken promise costs 14 opinion in that town and some in every other.']
+      : ['You have no promises outstanding, sire. Good: a promise is cheap to make and dear to break.'];
+  }
+  if (k === 'kingdoms') {
+    if (!met.length) return ['We have met no other rulers yet. Send an expedition, and they will find us.'];
+    const lines = met.map(c => {
+      const d = dip(P, c.id), w = willing(c.id), r = rel(P, c.id);
+      return `${c.short} (${c.leader}): ${relLabel(r)} at ${r}${d.war ? ', AT WAR with us' : ''}${d.pact ? ', sworn ally' : d.trade ? ', trade partner' : ''}. ${c.honor >= 0.8 ? 'They keep their word.' : c.honor <= 0.3 ? 'They break treaties when it suits them.' : ''} ${d.war ? (w.peace.ok ? 'They would take peace now.' : '') : !d.trade ? (w.trade_deal.ok ? 'They would sign a trade agreement today.' : '') : !d.pact ? (w.military_pact.ok ? 'They would swear a pact today.' : `A pact: not yet, ${w.military_pact.why}.`) : ''}`.replace(/ +/g, ' ').trim();
+    });
+    const m = massing().map(x => `${x.c.short} has gathered about ${fmt(x.site.army.n)} soldiers at ${x.site.name}, on our border. I do not like it.`);
+    return m.concat(lines).slice(0, 5);
+  }
+  if (k === 'taxes') return [`Taxes stand at ${me.tax}%. Each point above 20 costs a little food output and about a point and a half of the people's mood over time; each point below 20 wins some back.`, `At this rate taxes and trade bring ${fmt(inc.money)} money a turn after wages. ${me.tax > 28 ? 'I would lower them before the towns turn on us.' : me.tax < 15 ? 'There is room to raise them if we need coin.' : 'The rate is about right.'}`];
+  if (k === 'market') return [`The market buys food at ${price('food', true, P).toFixed(2)}, materials at ${price('materials', true, P).toFixed(2)}, weapons at ${price('weapons', true, P).toFixed(2)} a unit, and pays ${price('food', false, P).toFixed(2)}, ${price('materials', false, P).toFixed(2)} and ${price('weapons', false, P).toFixed(2)} for them.`,
+    `${alive().some(o => o.id !== P && dip(P, o.id).trade) ? 'Our trade agreements get us better prices.' : 'A trade agreement with any realm would get us better prices.'} We hold ${fmt(me.res.materials)} materials and ${fmt(me.res.weapons)} weapons.`];
+  if (k === 'folk') {
+    const free = S.terr.filter(t => t.owner < 0 && t.rebelOf == null && t.seen && t.nb.some(n => S.terr[n].owner === P));
+    if (!free.length) return ['No free folk border us now.'];
+    return [`Free folk on our borders: ${free.map(t => `${t.name} (${t.folk && t.folk.known ? 'will never join us' : 'short of ' + FOLK_WANT[t.terrain]}${t.intel ? ', about ' + fmt(t.intel.n) + ' fighters' : ''})`).join('; ')}.`, 'Offer them what they lack and some may raise our banner without a fight, and their fighters become ours. Write, for example, "offer 60 money and 20 food to" the town.'];
+  }
+  return null;
+}
+function commanderTopic(k) {
+  const me = S.civs[P], mine = owned(P), wars = enemiesOf(P);
+  const hostileNext = t => t.nb.map(n => S.terr[n]).filter(o => o.owner >= 0 && o.owner !== P && !dip(P, o.owner).pact);
+  if (k === 'weak') {
+    const front = mine.map(t => {
+      const foes = hostileNext(t), threat = foes.reduce((s, o) => s + (dip(P, o.owner).war || massing().some(x => x.c.id === o.owner) ? 1 : 0.4) * (o.intel ? o.intel.n : o.army.n * 0.9), 0);
+      return { t, threat, ratio: defenceOf(t).strength / Math.max(1, threat), foes };
+    }).filter(x => x.threat > 0).sort((a, b) => a.ratio - b.ratio);
+    if (!front.length) return ['No kingdom presses on our borders now. Only free folk, and they rarely strike unless provoked.'];
+    return front.slice(0, 3).map(x => `${x.t.name}: ${fmt(x.t.army.n)} of ours${x.t.army.b === 2 ? ', bunkered' : ''}, against ${x.foes.map(o => `${o.intel ? 'about ' + fmt(o.intel.n) : 'an unknown number of'} ${S.civs[o.owner].short} soldiers in ${o.name}`).join(' and ')}. ${x.ratio < 1 ? 'We would likely lose it. Reinforce it or have them bunker down.' : x.ratio < 1.6 ? 'It is close. More men would help.' : 'It should hold.'}${me.capital === x.t.id ? ' This is our capital: if it falls, they loot the treasury.' : ''}`);
+  }
+  if (k === 'targets') {
+    const out = [];
+    mine.forEach(a => a.nb.forEach(n => {
+      const d = S.terr[n]; if (d.owner === P || out.some(o => o.d === d) || (d.owner >= 0 && !dip(P, d.owner).war)) return;
+      const src = d.nb.map(x => S.terr[x]).filter(x => force(x, P) && !x.army.b).sort((x, y) => force(y, P).n - force(x, P).n)[0] || a, f = force(src, P) || src.army;
+      out.push({ d, src, f });
+    }));
+    if (!out.length) return [wars.length ? 'None of our armies touch the enemy. March through our lands, or an ally\'s, to reach them.' : 'We are at peace, and no free folk border us. There is nothing to attack without declaring war.'];
+    return out.slice(0, 4).map(({ d, src, f }) => {
+      if (!d.intel) return `${d.name} (${holder(d)}): we have no count of its garrison. Send scouts first.`;
+      const sd = defenceOf(d, d.intel.n, 1).strength, need = Math.ceil(1.53 * sd / f.q / 10) * 10, can = f.n - f.fresh;
+      return `${d.name} (${holder(d)}, about ${fmt(d.intel.n)} defenders${d.intel.b === 2 ? ', bunkered' : ''}): for seven chances in ten we need about ${fmt(need)} soldiers from ${src.name}; ${fmt(can)} are free to march there, which gives ${Math.round(odds(can * f.q, sd) * 100)}%.${d.intel.b === 2 ? ' Besiege it first to blunt those bunkers.' : ''}${S.turn - d.intel.turn > 2 ? ' Our count is old.' : ''}`;
+    });
+  }
+  if (k === 'battles') {
+    const vets = forceSites(P).map(t => ({ t, f: force(t, P) })).sort((a, b) => b.f.q - a.f.q);
+    return ['Each side\'s strength is its soldiers times their experience: every battle fought adds a tenth. Defenders add local militia, rough ground, capital walls and bunkers. The larger share of the total usually wins, but never surely; the underdog always keeps a small chance.',
+      'Both sides always bleed. Survivors gain a level whether they win or lose, and fresh recruits dilute it. A legendary army is worth half again as many raw levies.',
+      `Our most seasoned: ${vets.slice(0, 3).map(x => `${x.t.name}${x.t.owner !== P ? ' (allied land)' : ''}, ${fmt(x.f.n)} at level ${levelOf(x.f.q)} (${qualityLabel(x.f.q)})`).join('; ')}.`];
+  }
+  if (k === 'intel') {
+    const out = [];
+    wars.forEach(e => { const known = owned(e).filter(t => t.intel); out.push(`${S.civs[e].short}: ${known.length ? 'our counts: ' + known.slice(0, 4).map(t => `${t.name} ~${fmt(t.intel.n)} (turn ${t.intel.turn})`).join(', ') : 'we have counted none of their garrisons'}.`); });
+    massing().forEach(x => out.push(`${x.c.short} is massing on our border: about ${fmt(x.site.army.n)} at ${x.site.name}.`));
+    const rep = S.intel.filter(i => /Spy report/.test(i.x)).pop(); if (rep) out.push(`Last spy report (turn ${rep.turn}): ${rep.x.replace(/^Spy report from [^:]+: /, '')} Spies are sometimes fed lies.`);
+    return out.length ? out : ['We are at war with no one and no one is gathering against us that our scouts have seen. Scouts and spies would tell us more.'];
+  }
+  if (k === 'siege') {
+    const ours = forceSites(P).filter(t => force(t, P).sg).map(t => `${t.name} besieging ${S.terr[force(t, P).sg.to].name}`);
+    const theirs = mine.filter(t => besiegers(t).length).map(t => t.name);
+    const bunk = S.terr.filter(t => t.owner >= 0 && t.owner !== P && dip(P, t.owner).war && t.intel && t.intel.b === 2 && t.nb.some(n => S.terr[n].owner === P)).map(t => t.name);
+    return ['A bunkered garrison fights at x1.6 strength. Dig siege lines next to it and, from the next season, that falls to x1.24. The besieging army may then attack only that one territory until you lift the siege.',
+      `${ours.length ? 'Our sieges: ' + ours.join('; ') + '.' : 'We besiege no one.'}${theirs.length ? ' The enemy besieges us at ' + theirs.join(', ') + '.' : ''}${bunk.length ? ' Bunkered enemies within reach: ' + bunk.join(', ') + '.' : ''}`];
+  }
+  if (k === 'allies') {
+    const al = alliesOf(P);
+    if (!al.length) return ['We have no sworn allies. A military pact would give us one; they ask for trust first, a trade agreement kept for four seasons or a common enemy.'];
+    const guests = mine.flatMap(t => (t.guests || []).map(g => `${fmt(g.n)} ${S.civs[g.c].short} soldiers in ${t.name}`));
+    const abroad = forceSites(P).filter(t => t.owner !== P).map(t => `${fmt(force(t, P).n)} of ours in ${t.name}`);
+    return [`Our allies: ${al.map(a => `${S.civs[a].short}${enemiesOf(a).length ? ' (at war with ' + enemiesOf(a).map(e => S.civs[e].short).join(', ') + ')' : ''}`).join('; ')}.`,
+      'While we and an ally fight the same enemy, each of us may march through the other\'s land to reach it. Move soldiers into an ally\'s territory that borders the enemy, then attack from there. If we capture it, it is ours.',
+      guests.concat(abroad).length ? `Right now: ${guests.concat(abroad).join('; ')}.` : 'No allied soldiers stand in our lands, and none of ours in theirs.'];
+  }
+  if (k === 'recruits') {
+    const caps = mine.map(t => ({ t, r: recruitInfo(t) })).sort((a, b) => b.r.cap - a.r.cap), afford = Math.floor(Math.min(me.res.weapons / COST.recruitW, me.res.materials / COST.recruitM)) * 100;
+    return [`This season we could raise ${fmt(caps.reduce((s, x) => s + x.r.cap, 0))} men across the realm, but our armouries can only equip about ${fmt(afford)} (100 cost ${COST.recruitW} weapons and ${COST.recruitM} materials).`,
+      `Best places: ${caps.slice(0, 3).map(x => `${x.t.name} ${fmt(x.r.cap)} (${recruitWhy(x.t)})`).join('; ')}.`, 'Happy towns, hardy country and our own folk give the most men. Write "raise maximum soldiers in" a town to take all it can give.'];
+  }
+  return null;
+}
+function courtReply(kind, text, scene) {
+  const s = ' ' + norm(text) + ' ', topics = kind === 'general' ? COMMANDER_TOPICS : ADVISOR_TOPICS;
+  const hit = topics.find(([, re]) => re.test(s));
+  if (hit) return (kind === 'general' ? commanderTopic : advisorTopic)(hit[0]).join(' ');
+  if (!scene.said) scene.said = [];
+  const pool = (kind === 'general' ? warCounsel() : counsel()).filter(x => !scene.said.includes(x));
+  if (pool.length) { const pickd = pool.slice(0, 2); scene.said.push(...pickd); return pickd.join(' '); }
+  return kind === 'general' ? 'That is all I have, sire. Ask me where we are weakest, what to attack and with how many, what we know of the enemy, about sieges, allies, or how many men we can raise.'
+    : 'That is all I have, sire. Ask me about money, food, our people, taxes, the market, the other kingdoms, the free folk, or your promises.';
 }
 
 /* ---------- a plain-text picture of the world, as the player knows it (given to the storyteller) ---------- */
@@ -1754,7 +2169,7 @@ function digest() {
   L.push('PLAYER TERRITORIES:');
   const tag = n => { const o = S.terr[n]; return `${o.seen ? o.name : 'unexplored land'} (${!o.seen ? '?' : o.owner === P ? 'yours' : o.owner < 0 ? (o.rebelOf === P ? 'REBELS who rose against the player, attackable' : 'independent') : S.civs[o.owner].short + (dip(P, o.owner).war ? ', AT WAR' : dip(P, o.owner).pact ? ', ally' : '')})`; };
   owned(P).forEach(t => {
-    L.push(`- ${t.name}${me.capital === t.id ? ' [CAPITAL]' : ''}: ${t.terrain}, ${fmt(t.pop)} people, opinion ${r1(t.opinion)}/100, army ${fmt(t.army.n)} (experience level ${levelOf(t.army.q)}, ${qualityLabel(t.army.q)}${t.army.b ? ', ' + bunkerLabel(t.army.b) : ''}; ${fmt(t.army.b ? 0 : t.army.n - t.army.fresh)} free to march). Borders: ${t.nb.map(tag).join('; ')}.`);
+    L.push(`- ${t.name}${me.capital === t.id ? ' [CAPITAL]' : ''}: ${t.terrain}, ${fmt(t.pop)} people, opinion ${r1(t.opinion)}/100, army ${fmt(t.army.n)}${t.army.sg ? ' BESIEGING ' + S.terr[t.army.sg.to].name : ''}${(t.guests || []).length ? ' plus allied ' + t.guests.map(g => fmt(g.n) + ' ' + S.civs[g.c].short).join(', ') : ''} (experience level ${levelOf(t.army.q)}, ${qualityLabel(t.army.q)}, can recruit ${fmt(recruitInfo(t).cap)} more this turn${t.army.b ? ', ' + bunkerLabel(t.army.b) : ''}; ${fmt(t.army.b ? 0 : t.army.n - t.army.fresh)} free to march). Borders: ${t.nb.map(tag).join('; ')}.`);
   });
   const mineIds = new Set(owned(P).map(t => t.id));
   const known = S.terr.filter(t => t.seen && t.owner !== P);
@@ -1774,6 +2189,9 @@ function digest() {
   });
   const unmet = alive().filter(c => c.id !== P && !c.met).length;
   if (unmet) L.push(`(${unmet} other civilization(s) exist that the player has not yet discovered.)`);
+  const abroad = forceSites(P).filter(t => t.owner !== P);
+  if (abroad.length) L.push('PLAYER SOLDIERS IN ALLIED LAND: ' + abroad.map(t => `${fmt(force(t, P).n)} in ${t.name} (${S.civs[t.owner].short})${force(t, P).sg ? ' besieging ' + S.terr[force(t, P).sg.to].name : ''}`).join('; ') + '.');
+  if ((S.promises || []).length) L.push('PROMISES THE PLAYER HAS MADE TO TOWNS: ' + S.promises.map(p => `${S.terr[p.terr].name}: ${PROMISE_TEXT[p.concern]}, ${p.due - S.turn} turns left`).join('; ') + '.');
   if (S.intel.length) { L.push('RECENT INTELLIGENCE:'); S.intel.slice(-3).forEach(i => L.push(`- turn ${i.turn}: ${i.x}`)); }
   return L.join('\n');
 }
@@ -1849,20 +2267,45 @@ function playerAct(a, scene) {
       }
       case 'recruit': {
         let t = a.territory ? needT(a.territory) : S.terr[me.capital], n = a.soldiers;
-        if (n === 'max' || n === 'all') n = Math.min(Math.floor(Math.min(me.res.weapons / COST.recruitW, me.res.materials / COST.recruitM)) * 100, Math.floor((t.pop * 0.08 - t.drafted) / 10) * 10);
+        if (n === 'max' || n === 'all') {
+          const cap = recruitInfo(t).cap, afford = Math.floor(Math.min(me.res.weapons / COST.recruitW, me.res.materials / COST.recruitM) * 10) * 10;
+          n = Math.min(cap, afford);
+          if (n < 10) return fail(cap < 10 ? `${t.name} can give no more recruits this season (${recruitWhy(t)}).` : `Your armouries cannot equip even ten more soldiers: 100 recruits need ${COST.recruitW} weapons and ${COST.recruitM} materials.`);
+          const r = A.recruit(P, t.id, n);
+          if (r.ok) r.msg += n < cap ? ` That is all your weapons and materials can equip; ${t.name} could have given ${fmt(cap)}.` : ` That is all ${t.name} can give this season (${recruitWhy(t)}).`;
+          return r;
+        }
         return A.recruit(P, t.id, n);
       }
       case 'train': return A.train(P, (a.territory ? needT(a.territory) : owned(P).sort((x, y) => y.army.n - x.army.n)[0]).id);
       case 'move': return A.move(P, needT(a.from).id, needT(a.to).id, count(a.soldiers, needT(a.from)));
       case 'attack': {
         const to = needT(a.to); let from = a.from ? needT(a.from) : null;
-        if (!from) from = to.nb.map(n => S.terr[n]).filter(t => t.owner === P && t.army.b === 0).sort((x, y) => (y.army.n - y.army.fresh) - (x.army.n - x.army.fresh))[0];
+        if (!from) from = to.nb.map(n => S.terr[n]).filter(t => { const f = force(t, P); return f && !f.b && (!f.sg || f.sg.to === to.id); }).sort((x, y) => (force(y, P).n - force(y, P).fresh) - (force(x, P).n - force(x, P).fresh))[0];
         if (!from) return fail(`None of your armies border ${to.name}.`);
         const res = A.attack(P, from.id, to.id, count(a.soldiers, from));
         if (res.battle && res.battle.win && res.battle.folk && !S.auto) folkReact(to);
         return res;
       }
       case 'bunker': return A.bunker(P, needT(a.territory).id);
+      case 'besiege': {
+        const to = needT(a.to); let from = a.from ? needT(a.from) : null;
+        if (!from) from = to.nb.map(n => S.terr[n]).filter(t => { const f = force(t, P); return f && f.n >= 50 && !f.b && !f.sg; }).sort((x, y) => force(y, P).n - force(x, P).n)[0];
+        if (!from) return fail(`None of your armies next to ${to.name} is free to lay a siege.`);
+        return A.besiege(P, from.id, to.id);
+      }
+      case 'lift_siege': return A.lift_siege(P, needT(a.territory).id);
+      case 'sabotage': { const t = T(a.target); if (t) return sabotage(t.id); const c = findCiv(a.target); if (!c) return fail(`I know of no place called "${a.target || ''}".`); const site = owned(c.id).filter(x => x.seen).sort((x, y) => (y.intel ? y.intel.n : 0) - (x.intel ? x.intel.n : 0) || (y.nb.some(n => S.terr[n].owner === P) - x.nb.some(n => S.terr[n].owner === P)))[0]; return site ? sabotage(site.id) : fail(`None of ${c.short}'s lands are on your maps.`); }
+      case 'keep_promise': return keepPromise(needT(a.territory).id);
+      case 'ask_join': {
+        const c = needC(a.civ), foe = findCiv(a.against) || (enemiesOf(P).length === 1 ? S.civs[enemiesOf(P)[0]] : null);
+        if (!foe) return fail(enemiesOf(P).length ? 'Ask them to join the war against whom?' : 'You are not at war with anyone.');
+        const w = willing(c.id).join[foe.id];
+        if (!w) return fail(`You are not at war with ${foe.short} yourself.`);
+        if (!w.ok) { addRel(P, c.id, -1); return fail(`${c.short} refuses to join your war against ${foe.short}: ${w.why}.`); }
+        declareWar(c.id, foe.id);
+        return { ok: true, msg: `${c.short} answers your call and declares war on ${foe.short}. While you share this war, your soldiers and theirs may march through each other's lands.` };
+      }
       case 'unbunker': return A.unbunker(P, needT(a.territory).id);
       case 'move_capital': return A.move_capital(P, needT(a.territory).id);
       case 'scout': { const t = T(a.target); if (t) return scout({ terr: t.id }); const c = findCiv(a.target); if (c) return scout({ civ: c.id }); return fail(`I know of no place or people called "${a.target || ''}".`); }
@@ -1949,36 +2392,72 @@ function playerAct(a, scene) {
         const t = S.terr[scene.terr], res = a.resource, n = Math.round(+a.amount);
         if (!RES.includes(res) || !(n >= 1)) return fail('What should be sent, and how much?');
         if (me.res[res] < n) return fail(`You do not have ${fmt(n)} ${res} to give.`);
-        me.res[res] -= n; const gain = Math.max(0, Math.min(12 - scene.gained, 2 + value({ [res]: n }) / 4)); scene.gained += gain; bump(t, gain); scene.settled = true;
+        const g = PETITIONS[scene.concern] ? PETITIONS[scene.concern].grant : {}, fits = (g[res] || 0) > 0, tier = scene.tier == null ? 2 : scene.tier;
+        const recent = (t.gifts || []).filter(x => S.turn - x < 8);
+        me.res[res] -= n;
+        const gain = Math.max(0, Math.min(10 - scene.gained, Math.round((1 + value({ [res]: n }) / 6) * (fits ? 1 : 0.5) * [0.6, 0.8, 1, 0.7][tier] * Math.pow(0.6, recent.length))));
+        scene.gained += gain; bump(t, gain); scene.settled = true; t.gifts = recent.concat(S.turn);
         return { ok: true, msg: `You send ${fmt(n)} ${res} to ${t.name}. Opinion there rises to ${Math.round(t.opinion)}.` };
       }
       case 'ruling': {
         if (!scene || scene.kind !== 'citizen') return fail('');
-        const t = S.terr[scene.terr]; let ch = clamp(Math.round(+a.mood || 0), -10, 5);
-        if (ch > 0) { ch = Math.max(0, Math.min(ch, 5 - (scene.words || 0))); scene.words = (scene.words || 0) + ch; }
+        const t = S.terr[scene.terr], cap = [1, 2, 3, 3][scene.tier == null ? 2 : scene.tier]; let ch = clamp(Math.round(+a.mood || 0), -10, 5);
+        if (ch > 0) { ch = Math.max(0, Math.min(ch, cap - (scene.words || 0))); scene.words = (scene.words || 0) + ch; }
         if (!ch) return { ok: true, msg: '' };
         bump(t, ch); scene.settled = true;
         return { ok: true, msg: `Word of your answer spreads through ${t.name}: opinion ${sg(ch)} (now ${Math.round(t.opinion)}).` };
       }
+      case 'promise': if (!scene || scene.kind !== 'citizen' || scene.dilemma) return fail(''); return citizenChoice(scene, 'promise');
+      case 'choose': if (!scene || !scene.dilemma) return fail(''); return citizenChoice(scene, { opt: clamp(Math.round(+a.option || 1), 1, 3) - 1 });
       case 'end': return { ok: true, msg: '', end: true };
       default: return fail('');
     }
   } catch (e) { return fail(e.message); }
 }
 /* A citizen's request granted, promised or refused without the storyteller. */
+function applyFx(t, fx) {
+  const me = S.civs[P], bits = [];
+  if (fx.town) { bump(t, fx.town); bits.push(`opinion in ${t.name} ${sg(fx.town)}`); }
+  if (fx.realm) { owned(P).forEach(x => { if (x !== t) bump(x, fx.realm); }); bits.push(`elsewhere ${sg(fx.realm)}`); }
+  if (fx.capital) { const c = S.terr[me.capital]; if (c !== t) { bump(c, fx.capital); bits.push(`${c.name} ${sg(fx.capital)}`); } }
+  RES.forEach(k => { if (fx[k]) { me.res[k] = Math.max(0, me.res[k] + fx[k]); bits.push(`${sg(fx[k])} ${k}`); } });
+  if (fx.men) { mergeArmy(t, fx.men, 1, false); bits.push(`+${fx.men} soldiers`); }
+  return bits.join(', ');
+}
+/* A citizen's request granted, promised or refused, or a judgement given, without the storyteller. */
 function citizenChoice(scene, choice) {
-  const t = S.terr[scene.terr], me = S.civs[P], g = PETITIONS[scene.concern].grant;
+  const t = S.terr[scene.terr], me = S.civs[P], tier = scene.tier == null ? 2 : scene.tier;
   if (scene.settled) return fail('You have already given your answer.');
+  if (scene.dilemma) {
+    const o = DILEMMAS[scene.dilemma].opts[choice && choice.opt != null ? choice.opt : -1];
+    if (!o) return fail('Choose one of the judgements offered.');
+    const short = RES.filter(k => o.fx[k] < 0 && me.res[k] < -o.fx[k]);
+    if (short.length) return fail(`You cannot afford that judgement: you are short of ${short.join(' and ')}.`);
+    scene.settled = true; scene.reply = fill(o.reply[tier >= 2 ? 0 : 1], scene);
+    return { ok: true, msg: `Your judgement: ${o.label.toLowerCase().replace(/ \(.*\)$/, '')}. ${o.note ? o.note + ' ' : ''}(${applyFx(t, o.fx)}.)` };
+  }
+  const g = PETITIONS[scene.concern].grant;
   if (choice === 'grant') {
     if (g.tax) { const r = A.set_tax(P, me.tax + g.tax); if (!r.ok) return r; bump(t, 5); scene.settled = true; return { ok: true, msg: r.msg + ` ${t.name} cheers the news.` }; }
     const short = RES.filter(k => (g[k] || 0) > me.res[k]);
     if (short.length) return fail(`You cannot afford that: you are short of ${short.join(' and ')}.`);
-    RES.forEach(k => { me.res[k] -= g[k] || 0; }); bump(t, 9); scene.settled = true;
-    return { ok: true, msg: `Granted. Opinion in ${t.name} rises to ${Math.round(t.opinion)}.` };
+    /* Gratitude wears thin: each grant to the same town within eight seasons is worth less than the last, and an angry town is not bought cheaply. */
+    const recent = (t.gifts || []).filter(x => S.turn - x < 8);
+    const gain = Math.max(1, Math.round([5, 7, 9, 6][tier] * Math.pow(0.6, recent.length)));
+    RES.forEach(k => { me.res[k] -= g[k] || 0; }); bump(t, gain); scene.settled = true; t.gifts = recent.concat(S.turn);
+    return { ok: true, msg: `Granted. Opinion in ${t.name} rises by ${gain} to ${Math.round(t.opinion)}.` + (recent.length ? ` Their thanks are thinner than last time: ${t.name} has had ${recent.length} grant${recent.length > 1 ? 's' : ''} from you lately and is coming to expect them.` : tier === 0 ? ' Bread does not buy forgiveness; they are still angry.' : '') };
   }
   scene.settled = true;
-  if (choice === 'promise') { bump(t, 2); return { ok: true, msg: `You promise to look into it. ${t.name} is a little reassured (opinion ${Math.round(t.opinion)}).` }; }
-  bump(t, -6); return { ok: true, msg: `You send the petitioner away. ${t.name} hears of it (opinion ${Math.round(t.opinion)}).` };
+  if (choice === 'promise') {
+    if (!S.promises) S.promises = [];
+    const open = S.promises.find(p => p.terr === t.id);
+    if (open) { bump(t, -3); return { ok: true, msg: `Another promise, when you have not kept the last one (${PROMISE_TEXT[open.concern]})? ${t.name} is not impressed. Opinion falls to ${Math.round(t.opinion)}.` }; }
+    S.promises.push({ terr: t.id, concern: scene.concern, made: S.turn, due: S.turn + 4, tax0: me.tax, edu0: me.lv.education });
+    const gain = [-2, 0, 2, 2][tier]; bump(t, gain);
+    return { ok: true, msg: `You promise ${PROMISE_TEXT[scene.concern]} within four seasons. ${gain > 0 ? 'They go home a little reassured.' : gain < 0 ? 'They do not believe you, and it shows.' : 'They will wait and see.'} Keep it by writing "keep my promise to ${t.name}". ${PROMISE_ALSO[scene.concern] || ''} Break it and ${t.name} will not forget.`.replace(/ +/g, ' ').trim() };
+  }
+  const loss = [8, 6, 4, 4][tier]; bump(t, -loss); if (tier === 0) t.unrest = (t.unrest || 0) + 1;
+  return { ok: true, msg: `You send the petitioner away. ${t.name} hears of it (opinion ${Math.round(t.opinion)}).` + (tier === 0 ? ' In an angry town, a refusal brings revolt a season nearer.' : '') };
 }
 
 const Game = {
@@ -1992,7 +2471,7 @@ const Game = {
     return GEO.ok;
   },
   newGame, endTurn, playerAct, sceneOpen, resolvePending, citizenChoice, digest, counsel, warCounsel, willing, status, income, terrYield,
-  investCost, levelOf, revoltLimit, DIFF, FOLK_WANT, price, owned, dip, rel, loreOf, holder, relLabel, qualityLabel, bunkerLabel, armyTotal, power, enemiesOf, alliesOf, seasonName, findTerr, findCiv,
+  investCost, levelOf, recruitInfo, recruitWhy, moodMult, force, canHost, courtReply, keepPromise, DILEMMAS, PROMISE_TEXT, besiegers, massing, revoltLimit, DIFF, FOLK_WANT, price, owned, dip, rel, loreOf, holder, relLabel, qualityLabel, bunkerLabel, armyTotal, power, enemiesOf, alliesOf, seasonName, findTerr, findCiv,
   estimate, log, checkVictory, TERRAINS, STATUS_LABEL, COST, AREAS, RES, BOTS, PETITIONS, fmt, sg,
 };
 if (typeof module !== 'undefined') module.exports = Game;
@@ -2042,6 +2521,9 @@ const ORDER_SPEC = `ORDERS YOU MAY RETURN (JSON objects, each with a "type"):
 {"type":"attack","from":"name","to":"name","soldiers":number or "all"}   (target must border "from" and be independent or at war with the player)
 {"type":"bunker","territory":"name"}   {"type":"unbunker","territory":"name"}
 {"type":"move_capital","territory":"name"}
+{"type":"besiege","from":"name","to":"name"}   (dig siege lines next to a bunkered enemy territory; weakens its bunkers from next turn; the besieging army can then only attack that territory)   {"type":"lift_siege","territory":"name"}
+{"type":"sabotage","target":"territory or civilization name"}   (costs 35 money; low chance to kill soldiers or collapse bunkers; may be caught)
+{"type":"keep_promise","territory":"name"}   {"type":"ask_join","civ":"ally name","against":"enemy name"}   (ask a pact ally or devoted friend to join the player's war)
 {"type":"scout","target":"territory or civilization name"}   {"type":"explore"}   {"type":"spy","civ":"name"}
 {"type":"buy","resource":"food|materials|weapons","amount":number}   {"type":"sell", same fields}
 {"type":"declare_war","civ":"name"}   (only when the player clearly asks for war)
@@ -2089,6 +2571,9 @@ ${digest()}
 
 YOUR OWN CURRENT ASSESSMENT:
 ${notes}
+
+WHAT THE RECORDS SAY ABOUT THE PLAYER'S QUESTION (use these facts and figures; do not contradict them):
+${courtReply(scene.kind, text, Object.assign({}, scene, { said: [] }))}
 
 ${ORDER_SPEC}
 
@@ -2158,13 +2643,15 @@ function citizenPrompt(scene, text) {
 YOUR TOWN: ${t.name} (${t.terrain}), ${fmt(t.pop)} people. The people's opinion of the ruler: ${Math.round(t.opinion)} of 100. Garrison: ${fmt(t.army.n)} soldiers. ${me.capital === t.id ? 'It is the capital.' : ''}
 YOUR PEOPLE'S FAITH: ${me.lore.faith}. The realm is famed for ${me.lore.famed}.
 THE REALM: tax rate ${me.tax}%; ${enemiesOf(P).length ? 'at war with ' + enemiesOf(P).map(e => S.civs[e].short).join(' and ') : 'at peace'}; the ruler's stores hold ${Math.round(me.res.money)} money, ${Math.round(me.res.food)} food, ${Math.round(me.res.materials)} materials, ${Math.round(me.res.weapons)} weapons.
-YOUR CONCERN: you ${scene.ask}.
-WHO YOU ARE AND HOW YOU SPEAK: ${scene.traits && scene.traits.woman ? 'a woman' : 'a man'}, ${['young, barely grown', 'in the middle of life', 'old'][scene.traits ? scene.traits.age : 1]}, ${scene.native ? 'of the ruler\'s own people' : 'of a people conquered or absorbed by the ruler, with your own customs'}. Your town is ${['furious with the ruler: you are bitter, blunt and barely polite', 'unhappy with the ruler: you are wary and sceptical', 'fairly content with the ruler: you are respectful and plain', 'devoted to the ruler: you are warm, proud and a little awed'][scene.tier == null ? 2 : scene.tier]}. You address the ruler as "${scene.sire || 'Majesty'}". Let your trade, age and mood colour your word choices; never repeat your earlier sentences.
+YOUR CONCERN: you ${scene.ask}.${scene.dilemma ? ' This is a matter for the ruler\'s judgement, not something money alone can settle.' : ''}${(S.promises || []).some(p => p.terr === scene.terr) ? ' The ruler has already made your town a promise and not yet kept it; you are sceptical of more promises.' : ''}
+WHO YOU ARE AND HOW YOU SPEAK: ${scene.traits && scene.traits.woman ? 'a woman' : 'a man'}, ${['young, barely grown', 'in the middle of life', 'old'][scene.traits ? scene.traits.age : 1]}, ${scene.native ? 'of the ruler\'s own people' : 'of a people conquered or absorbed by the ruler, with your own customs'}. Gifts and kind words win less from you the angrier you are, and less each time. Your town is ${['furious with the ruler: you are bitter, blunt and barely polite', 'unhappy with the ruler: you are wary and sceptical', 'fairly content with the ruler: you are respectful and plain', 'devoted to the ruler: you are warm, proud and a little awed'][scene.tier == null ? 2 : scene.tier]}. You address the ruler as "${scene.sire || 'Majesty'}". Let your trade, age and mood colour your word choices; never repeat your earlier sentences.
 
 ACTIONS YOU MAY RETURN (JSON objects), judging what the ruler actually says or does:
 {"type":"aid","resource":"money|food|materials|weapons","amount":number}   the ruler grants your town something concrete (only what they clearly offer)
 {"type":"set_tax","rate":5-50}   the ruler changes the realm's tax rate
 {"type":"invest","area":"agriculture|education|production|military"}   the ruler orders a realm-wide investment
+{"type":"promise"}   the ruler promises to deal with your concern later (the game records it and holds the ruler to it); only when they clearly promise and the concern is a request, not a judgement
+${scene.dilemma ? `{"type":"choose","option":1|2|3}   the ruler gives a clear judgement; the options are: ${scene.opts.map((o, i) => (i + 1) + ') ' + o).join('; ')}. Use the one closest to what they decide.` : ''}
 {"type":"ruling","mood":-10 to 5}   how the ruler's words alone will change your town's opinion once you report them: kind words and believable promises earn a little (1 to 3); contempt, threats or dismissal cost a lot. Omit if nothing has been decided yet.
 {"type":"end"}   the audience is over (the ruler dismisses you, or the matter is settled)
 The game applies the real effects. You may answer questions about daily life, rumours and what your neighbours think; invent small human details, but no facts about armies, other realms or secrets.
@@ -2198,7 +2685,7 @@ THE RULER NOW SAYS: """${text.slice(0, 1200)}"""`;
 }
 
 /* ---------- simple typed commands, used whenever the storyteller is unavailable ---------- */
-const HELP_TEXT = 'Simple commands I understand without Claude: "recruit 300 in Oakmere", "move 400 from Oakmere to Stonehollow", "attack Grimfen from Oakmere with 600", "bunker Oakmere", "leave bunkers Oakmere", "train Oakmere", "taxes to 25", "invest in agriculture", "buy 30 food", "sell 20 weapons", "scout Grimfen", "explore", "spy on Kharsa", "declare war on Kharsa", "propose peace to Kharsa", "trade agreement with Lysandra", "pact with Aurun", "gift 30 money to Norvald", "send diplomats to Grimfen offering 40 money and 20 food", "hold a festival in Oakmere", "move capital to Brightwater", "talk to my advisor", "talk to my general", "visit citizens of Oakmere", "meet Lysandra", "end turn".';
+const HELP_TEXT = 'Simple commands I understand without Claude: "recruit 300 in Oakmere", "move 400 from Oakmere to Stonehollow", "attack Grimfen from Oakmere with 600", "bunker Oakmere", "leave bunkers Oakmere", "train Oakmere", "taxes to 25", "invest in agriculture", "buy 30 food", "sell 20 weapons", "scout Grimfen", "explore", "spy on Kharsa", "declare war on Kharsa", "propose peace to Kharsa", "trade agreement with Lysandra", "pact with Aurun", "gift 30 money to Norvald", "offer 40 money and 20 food to Grimfen", "raise maximum soldiers in Oakmere", "besiege Grimfen from Oakmere", "lift siege at Oakmere", "sabotage Grimfen", "keep my promise to Oakmere", "ask Aurun to join the war against Kharsa", "hold a festival in Oakmere", "move capital to Brightwater", "talk to my advisor", "talk to my general", "visit citizens of Oakmere", "meet Lysandra", "end turn".';
 function parseOffline(text, sceneCiv) {
   const s = ' ' + norm(text) + ' ', has = re => re.test(s);
   const nm = s.match(/ (\d[\d ]*\d|\d)(?= )/), n = nm ? +nm[1].replace(/ /g, '') : null;
@@ -2208,18 +2695,28 @@ function parseOffline(text, sceneCiv) {
   const res = has(/ (food|grain|wheat) /) ? 'food' : has(/ (material|materials|timber|wood|stone|iron) /) ? 'materials' : has(/ (weapon|weapons|arms|swords) /) ? 'weapons' : has(/ (money|gold|coin|coins) /) ? 'money' : null;
   const one = (a, say) => ({ say: say || '', actions: [a] });
   const cn = civ ? civ.short : null, t0 = terrs[0] ? terrs[0].name : null;
-  if (has(/ (end|finish|next|pass) (the |my )?turn /)) return one({ type: 'end_turn' });
-  if (has(/ help /) || has(/ what can i /)) return { say: HELP_TEXT, actions: [] };
-  if (has(/ (diplomat|diplomats|envoy|envoys|emissary|emissaries|ambassador|ambassadors) /) && terrs.length) {
-    const offer = {}, re = / (\d+) (money|gold|coin|coins|food|grain|materials|material|timber|weapons|weapon|arms)(?= )/g; let m;
+  const civs = alive().filter(c => c.id !== P && c.met).map(c => ({ c, i: Math.max(s.indexOf(' ' + norm(c.short) + ' '), ...norm(c.leader).split(' ').filter(w => w.length > 3).map(w => s.indexOf(' ' + w + ' '))) })).filter(x => x.i >= 0).sort((a, b) => a.i - b.i).map(x => x.c);
+  const bundle = () => { const offer = {}, re = / (\d+) (money|gold|coin|coins|food|grain|materials|material|timber|weapons|weapon|arms)(?= )/g; let m;
     while ((m = re.exec(s))) { const k = /money|gold|coin/.test(m[2]) ? 'money' : /food|grain/.test(m[2]) ? 'food' : /material|timber/.test(m[2]) ? 'materials' : 'weapons'; offer[k] = (offer[k] || 0) + +m[1]; re.lastIndex--; }
-    return one({ type: 'diplomats', territory: (terrs.find(t => t.owner < 0) || terrs[0]).name, offer });
+    return offer; };
+  if (has(/ (end|finish|next|pass) (the |my )?turn /)) return one({ type: 'end_turn' });
+  if (has(/ (join|help|aid) /) && has(/ (war|fight|against) /) && civs.length && sceneCiv == null) return one({ type: 'ask_join', civ: civs[0].short, against: civs[1] ? civs[1].short : null });
+  if (has(/ help /) || has(/ what can i /)) return { say: HELP_TEXT, actions: [] };
+  if (has(/ keep (my |our |the )?promise| fulfil| fulfill/)) return one({ type: 'keep_promise', territory: t0 || '' });
+  if (has(/ (diplomat|diplomats|envoy|envoys|emissary|emissaries|ambassador|ambassadors) /) && terrs.length) return one({ type: 'diplomats', territory: (terrs.find(t => t.owner < 0) || terrs[0]).name, offer: bundle() });
+  if (has(/ offer /) && !has(/ (peace|pact|trade agreement|alliance) /)) {
+    const offer = bundle(), free = terrs.find(t => t.owner < 0);
+    if (free) return one({ type: 'diplomats', territory: free.name, offer });
+    if (cn && Object.keys(offer).length) return { say: '', actions: Object.keys(offer).map(k => ({ type: 'gift', civ: cn, resource: k, amount: offer[k] })) };
   }
+  if (has(/ (lift|end|break|abandon|raise) (the |our |my )?siege /)) return one({ type: 'lift_siege', territory: (terrs.find(t => force(t, P)) || terrs[0] || { name: '' }).name });
+  if (has(/ (besiege|siege|blockade) /)) { const to = terrs.find(t => t.owner !== P && !force(t, P)), from = terrs.find(t => force(t, P)); if (to) return one({ type: 'besiege', to: to.name, from: from ? from.name : null }); }
+  if (has(/ (sabotage|saboteur|saboteurs|sabotaging) /)) return one({ type: 'sabotage', target: t0 || cn || '' });
   if (has(/ declare war | go to war | wage war /) && cn) return one({ type: 'declare_war', civ: cn });
   if (has(/ (peace|truce|ceasefire) /) && cn) return one({ type: 'propose', deal: 'peace', civ: cn });
   if (has(/ trade (deal|agreement|treaty|pact) /) && cn) return one(has(/ (end|cancel|break|tear) /) ? { type: 'end_deal', deal: 'trade_deal', civ: cn } : { type: 'propose', deal: 'trade_deal', civ: cn });
   if (has(/ (pact|alliance|ally|allies) /) && cn) return one(has(/ (end|cancel|break|leave) /) ? { type: 'end_deal', deal: 'military_pact', civ: cn } : { type: 'propose', deal: 'military_pact', civ: cn });
-  if (has(/ (gift|give|donate|offer|send) /) && cn && res && n && !has(/ (scout|scouts|spy|spies) /)) return one({ type: 'gift', civ: cn, resource: res, amount: n });
+  if (has(/ (gift|give|donate|send) /) && cn && res && n && !has(/ (scout|scouts|spy|spies) /)) return one({ type: 'gift', civ: cn, resource: res, amount: n });
   if (has(/ (scout|scouts|reconnoitre|reconnoiter) /)) return one({ type: 'scout', target: t0 || cn || '' });
   if (has(/ (spy|spies|infiltrate|espionage) /)) return one({ type: 'spy', civ: cn || '' });
   if (has(/ (explore|expedition|explorers|chart) /)) return one({ type: 'explore' });
@@ -2243,13 +2740,13 @@ function parseOffline(text, sceneCiv) {
   if (has(/ (train|drill) /)) return one({ type: 'train', territory: t0 || '' });
   if (has(/ capital /) && has(/ (move|relocate|shift) /) && t0) return one({ type: 'move_capital', territory: terrs[terrs.length - 1].name });
   if (has(/ (attack|invade|assault|conquer|storm|capture|seize) /) && terrs.length) {
-    const to = terrs.find(t => t.owner !== P), from = terrs.find(t => t.owner === P);
+    const to = terrs.find(t => t.owner !== P && !force(t, P)), from = terrs.find(t => force(t, P));
     if (to) return one({ type: 'attack', to: to.name, from: from ? from.name : null, soldiers: n || 'all' });
   }
   if (has(/ (move|march|send|transfer|reinforce|station) /) && terrs.length >= 2) {
     const fi = s.indexOf(' from '); let from = terrs[0], to = terrs[1];
     if (fi >= 0 && s.indexOf(' ' + norm(terrs[1].name) + ' ') > fi && s.indexOf(' ' + norm(terrs[0].name) + ' ') < fi) { from = terrs[1]; to = terrs[0]; }
-    return one({ type: to.owner === P ? 'move' : 'attack', from: from.name, to: to.name, soldiers: n || 'all' });
+    return one({ type: to.owner === P || (to.owner > 0 && dip(P, to.owner).pact) ? 'move' : 'attack', from: from.name, to: to.name, soldiers: n || 'all' });
   }
   return null;
 }
@@ -2283,15 +2780,21 @@ function offlineScene(scene, text) {
   if (scene.kind === 'citizen') {
     const tier = scene.tier == null ? 2 : scene.tier, say = k => fill(pick(SPEECH[k][tier]), scene);
     if (scene.settled) return { say: tier >= 2 ? 'Thank you for hearing me.' : 'I have said my piece.', actions: [{ type: 'end' }] };
+    if (scene.dilemma) {
+      const opts = DILEMMAS[scene.dilemma].opts, num = s.match(/ ([123]) /);
+      let i = num ? +num[1] - 1 : opts.findIndex(o => s.trim() === norm(o.label) || o.key.test(s));
+      if (i >= 0) return { say: fill(opts[i].reply[tier >= 2 ? 0 : 1], scene), choice: { opt: i }, actions: [] };
+      return { say: `${tier >= 2 ? 'Forgive me, I do not follow.' : 'Speak plainly.'} Will it be: ${opts.map(o => o.label.toLowerCase()).join('; or ')}?`, actions: [] };
+    }
     if (has(/ (grant|granted|yes|agree|i will|we will|of course|certainly|send|build|lower|fund|pay|arm) /) && !has(/ (not|no|never|cannot|refuse) /)) return { say: say('grant'), choice: 'grant', actions: [] };
     if (has(/ (promise|look into|consider|think|soon|later|perhaps) /)) return { say: say('promise'), choice: 'promise', actions: [] };
     if (has(/ (no|refuse|cannot|never|away|dismiss|begone|not) /)) return { say: say('refuse'), choice: 'refuse', actions: [] };
     return { say: tier >= 2 ? 'Forgive me, I am a plain person. Will you grant it, promise to look into it, or refuse?' : 'Plain answers, if you please: will you grant it, promise it, or refuse?', actions: [] };
   }
-  if (has(/ (battle|battles|odds|fight|fighting) /) && has(/ (how|work|explain|decide|decided) /)) return { say: 'A battle is joined when an army marches into hostile ground. Count each side\'s strength: soldiers, plus a tenth more for every level of experience they have earned in earlier battles, and for the defender also the ground, the walls and any bunkers. The larger share of the total usually wins, but never surely; I have seen a tenth of a host carry the day. Both sides always bleed. If we win we hold the ground; if we lose, our survivors fall back where they started.', actions: [] };
-  const p = parseOffline(text);
-  if (p && (p.actions.length || p.say)) return { say: p.actions.length ? 'At once.' : p.say, actions: p.actions };
-  return { say: (scene.kind === 'general' ? warCounsel() : counsel()).join(' '), actions: [] };
+  /* Advisor and commander: questions get answers about that topic; plain orders are carried out. */
+  const question = text.includes('?') || /^ (who|what|where|how|when|why|which|should|can|could|is|are|do|does|tell|any|whom) /.test(s);
+  if (!question) { const p = parseOffline(text); if (p && p.actions.length) return { say: 'At once.', actions: p.actions }; }
+  return { say: courtReply(scene.kind, text, scene), actions: [] };
 }
 
 const Story = {
@@ -2785,12 +3288,14 @@ const Art = (function () {
       const s = Game.status(t);
       h += `<polygon class="land st-${s}" points="${pts(t.id)}" data-sel="${t.id}" tabindex="0" role="button" aria-label="${esc(t.seen ? t.name : 'Unexplored land')}, ${Game.STATUS_LABEL[s]}"/>`;
     });
+    S.terr.forEach(t => { if (t.seen && Game.besiegers(t).length) h += `<polygon class="siegering" points="${pts(t.id)}"/>`; });
     if (S.terr[sel]) h += `<polygon class="selring" points="${pts(sel)}"/>`;
     S.terr.forEach(t => {
       if (!t.seen) return;
       const [cx, cy] = cells[t.id].c, own = t.owner, mine = own === 0 || (own > 0 && Game.dip(0, own).pact), rebel = own < 0 && t.rebelOf != null;
       const n = mine ? fmt(t.army.n) : t.intel ? '~' + fmt(t.intel.n) : '?', b = mine ? t.army.b : t.intel ? t.intel.b : 0;
-      const label = b === 2 ? `[${n}]` : n;
+      const gn = (t.guests || []).filter(g => g.n > 0 && (g.c === 0 || mine)).reduce((a, g) => a + g.n, 0);
+      const label = (b === 2 ? `[${n}]` : n) + (gn ? '+' + fmt(gn) : '');
       const words = t.name.split(' '), two = words.length > 1 && t.name.length > 9;
       if (own >= 0 && S.civs[own].capital === t.id) h += star(cx, cy - (two ? 38 : 24), 8);
       if (two) h += `<text class="tname" x="${cx.toFixed(1)}" y="${(cy - 19).toFixed(1)}">${esc(words[0])}</text><text class="tname" x="${cx.toFixed(1)}" y="${(cy - 4).toFixed(1)}">${esc(words.slice(1).join(' '))}</text>`;
@@ -2802,7 +3307,7 @@ const Art = (function () {
     });
     $('#map').innerHTML = h;
     $('#legend').innerHTML = ['yours', 'ally', 'friend', 'neutral', 'free', 'enemy', 'unknown'].map(k => `<span>${swatch(k)}${k === 'enemy' ? 'Enemy or rebels' : Game.STATUS_LABEL[k]}</span>`).join('') +
-      '<span>★ capital</span><span>number = soldiers (~ scouted, ? unknown, [ ] bunkered)</span><span>drag to move, scroll or pinch to zoom</span>';
+      '<span>★ capital</span><span><i class="sw siege"></i>under siege</span><span>number = soldiers (~ scouted, ? unknown, [ ] bunkered, +allied troops)</span><span>drag to move, scroll or pinch to zoom</span>';
   }
 
   /* ---------- territory sheet ---------- */
@@ -2827,25 +3332,38 @@ const Art = (function () {
     const y = mine ? Game.terrYield(t) : { food: T.food, materials: T.materials, weapons: T.weapons, money: t.pop / 1000 * 20 * 0.055 * T.trade };
     const visible = mine || (own && Game.dip(0, own.id).pact);
     let army;
-    if (visible) army = `<p><b class="num">${fmt(t.army.n)}</b> ${Game.qualityLabel(t.army.q)} soldiers, experience level ${Game.levelOf(t.army.q)}${t.army.b ? ', ' + Game.bunkerLabel(t.army.b) : ''}</p>` + (mine ? `<small>${t.army.b ? 'Cannot march while bunkered.' : fmt(t.army.n - t.army.fresh) + ' free to march this turn.'}</small>` : '');
+    if (visible) army = `<p><b class="num">${fmt(t.army.n)}</b> ${Game.qualityLabel(t.army.q)} soldiers, experience level ${Game.levelOf(t.army.q)}${t.army.b ? ', ' + Game.bunkerLabel(t.army.b) : ''}</p>` + (mine ? `<small>${t.army.b ? 'Cannot march while bunkered.' : t.army.sg ? 'Besieging ' + esc(S.terr[t.army.sg.to].name) + '; it can attack only there.' : fmt(t.army.n - t.army.fresh) + ' free to march this turn.'}</small>` : '');
+    const myHere = !mine && Game.force(t, 0);
+    if (myHere && myHere.n > 0) army += `<p>Your soldiers here: <b class="num">${fmt(myHere.n)}</b>, level ${Game.levelOf(myHere.q)}${myHere.sg ? ', besieging ' + esc(S.terr[myHere.sg.to].name) : ''}</p><small>${fmt(myHere.n - myHere.fresh)} free to march or attack this turn. They must leave if your common war ends.</small>`;
+    const guests = (t.guests || []).filter(g => g.n > 0 && g.c !== 0);
+    if (guests.length && (mine || visible)) army += `<small>Allied soldiers here: ${guests.map(g => fmt(g.n) + ' ' + esc(S.civs[g.c].short)).join(', ')}. They help defend it against their enemies.</small>`;
+    const sieged = Game.besiegers(t);
+    if (sieged.length) army += `<small class="neg">Under siege from ${sieged.map(x => esc(x.from.name)).join(' and ')}: its bunkers protect far less.</small>`;
     else if (t.intel) army = `<p>About <b class="num">${fmt(t.intel.n)}</b> soldiers${t.intel.b === 2 ? ', bunkered' : ''}</p><small>Scouts' count from turn ${t.intel.turn}${S.turn - t.intel.turn > 2 ? '; it may be stale' : ''}.</small>`;
     else army = '<p>Unknown</p><small>Send scouts to count the garrison.</small>';
     let opinion;
-    if (mine) opinion = `<div class="meter ${t.opinion < 35 ? 'bad' : t.opinion < 50 ? 'warn' : ''}"><i style="width:${t.opinion.toFixed(0)}%"></i></div><p><b class="num">${Math.round(t.opinion)}</b> of 100: the people are ${moodWord(t.opinion)}.</p>` + (t.unrest ? `<small class="neg">Unrest: ${t.unrest} angry season${t.unrest > 1 ? 's' : ''} in a row. ${Game.revoltLimit(t)} below 30 and they revolt.</small>` : t.opinion < 30 ? '<small class="neg">Below 30. If this lasts ' + Game.revoltLimit(t) + ' seasons they revolt.</small>' : '');
+    const mm = Game.moodMult(t), moodLine = `<small>${mm >= 1 ? 'Happy people work harder' : 'Unhappy people shirk'}: output ${mm >= 1 ? '+' : '−'}${Math.round(Math.abs(mm - 1) * 100)}% compared with a middling town.</small>`;
+    if (mine) opinion = moodLine + `<div class="meter ${t.opinion < 35 ? 'bad' : t.opinion < 50 ? 'warn' : ''}"><i style="width:${t.opinion.toFixed(0)}%"></i></div><p><b class="num">${Math.round(t.opinion)}</b> of 100: the people are ${moodWord(t.opinion)}.</p>` + (t.unrest ? `<small class="neg">Unrest: ${t.unrest} angry season${t.unrest > 1 ? 's' : ''} in a row. ${Game.revoltLimit(t)} below 30 and they revolt.</small>` : t.opinion < 30 ? '<small class="neg">Below 30. If this lasts ' + Game.revoltLimit(t) + ' seasons they revolt.</small>' : '');
     else if (rebel) opinion = '<p>They have thrown off your rule and armed themselves. Only a battle will bring them back.</p>';
     else if (own) opinion = `<p>Under ${esc(own.short)}, the people seem ${moodWord(t.opinion)}.</p>`;
     else opinion = '<p>They govern themselves and mean to keep it that way.</p>' + (t.folk && t.folk.known ? '<small class="neg">They have sworn never to join you. Only force will take this land.</small>' : `<small>Diplomats might win them over. They are short of ${Game.FOLK_WANT[t.terrain]}.</small>`);
     const nbs = t.nb.map(n => { const o = S.terr[n], os = Game.status(o); return `<button class="nb" type="button" data-sel="${n}">${swatch(os)}${esc(o.seen ? o.name : 'Unexplored')}</button>`; }).join('');
     const ideas = [];
     if (mine) {
-      ideas.push(idea('Raise soldiers here', `Raise 200 soldiers in ${t.name}`), idea('Visit the citizens', `Visit the citizens of ${t.name} and hear their concerns`));
+      ideas.push(idea('Raise soldiers here', `Raise 200 soldiers in ${t.name}`), idea('Raise the maximum', `Raise maximum soldiers in ${t.name}`), idea('Visit the citizens', `Visit the citizens of ${t.name} and hear their concerns`));
+      if ((S.promises || []).some(p => p.terr === t.id)) ideas.push(idea('Keep your promise', `Keep my promise to ${t.name}`));
+      if (t.army.sg) ideas.push(idea('Lift the siege', `Lift siege at ${t.name}`));
       if (t.army.n) ideas.push(idea('Train this army', `Train the army in ${t.name}`), t.army.b ? idea('Leave the bunkers', `Have the army in ${t.name} leave its bunkers`) : idea('Bunker down', `Have the army in ${t.name} bunker down`));
       if (!isCap) ideas.push(idea('Move the capital here', `Move my capital to ${t.name}`));
     } else {
-      const from = t.nb.map(n => S.terr[n]).filter(o => o.owner === 0).sort((a, b) => b.army.n - a.army.n)[0];
+      const from = t.nb.map(n => S.terr[n]).filter(o => Game.force(o, 0) && Game.force(o, 0).n > 0).sort((a, b) => Game.force(b, 0).n - Game.force(a, 0).n)[0];
+      const hostile = t.owner < 0 || Game.dip(0, t.owner).war;
       ideas.push(idea('Send scouts', `Send scouts to ${t.name}`));
-      if (from && s === 'free' && !(t.folk && t.folk.known)) ideas.push(idea('Send diplomats', `Send diplomats to ${t.name} offering 40 money and 20 ${Game.FOLK_WANT[t.terrain] === 'money' ? 'food' : Game.FOLK_WANT[t.terrain]}`));
-      if (from && (t.owner < 0 || Game.dip(0, t.owner).war)) ideas.push(idea('Attack', `Attack ${t.name} from ${from.name} with all free soldiers`));
+      if (from && s === 'free' && !(t.folk && t.folk.known)) ideas.push(idea('Offer them a deal', `Offer 40 money and 20 ${Game.FOLK_WANT[t.terrain] === 'money' ? 'food' : Game.FOLK_WANT[t.terrain]} to ${t.name}`));
+      if (from && hostile) ideas.push(idea('Attack', `Attack ${t.name} from ${from.name} with all free soldiers`));
+      if (from && hostile && t.owner >= 0 && (t.army.b || (t.intel && t.intel.b === 2)) && !sieged.some(x => x.ci === 0)) ideas.push(idea('Besiege', `Besiege ${t.name} from ${from.name}`));
+      if (t.owner !== 0 && t.army.n && (own || hostile)) ideas.push(idea('Sabotage', `Sabotage ${t.name}`));
+      if (myHere && myHere.n) { const tgt = t.nb.map(n => S.terr[n]).find(o => o.owner >= 0 && o.owner !== 0 && Game.dip(0, o.owner).war); if (tgt) ideas.push(idea(`Attack ${tgt.name} from here`, `Attack ${tgt.name} from ${t.name} with all free soldiers`)); }
       if (own) ideas.push(idea(`Meet ${own.leader}`, `Request an audience with ${own.leader} of ${own.short}`));
     }
     el.innerHTML = `<div class="sheet-head"><h2>${esc(t.name)}</h2><span class="chip ${s}">${Game.STATUS_LABEL[s]}</span>${isCap ? '<span class="chip plain">★ Capital</span>' : ''}
@@ -2859,7 +3377,8 @@ const Art = (function () {
           <div class="keys">${lw.map(x => `<span style="--c:${x[2]}">${x[0]} ${Math.round(x[1] / lsum * 100)}%</span>`).join('')}</div></div>
         <div class="fact"><h4>${mine ? 'Opinion of your rule' : 'Mood'}</h4>${opinion}</div>
         <div class="fact"><h4>${mine ? 'Yields each turn' : 'Worth each turn, roughly'}</h4><div class="yield num"><span><b>${y.food.toFixed(1)}</b> food</span><span><b>${y.materials.toFixed(1)}</b> materials</span><span><b>${y.weapons.toFixed(1)}</b> weapons</span><span><b>${y.money.toFixed(1)}</b> money</span></div>
-          <small>${T.def > 1 ? 'Defenders fight ' + Math.round((T.def - 1) * 100) + '% harder on this ground. ' : ''}${isCap ? 'Capital: +25% yields, stronger walls.' : ''}</small></div>
+          <small>${mine ? `Includes ${mm >= 1 ? '+' : '−'}${Math.round(Math.abs(mm - 1) * 100)}% for the people's mood. ` : ''}${T.def > 1 ? 'Defenders fight ' + Math.round((T.def - 1) * 100) + '% harder on this ground. ' : ''}${isCap ? 'Capital: +25% yields, stronger walls.' : ''}</small></div>
+        ${mine ? `<div class="fact"><h4>Recruits this season</h4><p><b class="num">${fmt(Game.recruitInfo(t).cap)}</b> more can be raised</p><small>${esc(Game.recruitWhy(t))}.</small></div>` : ''}
         <div class="fact"><h4>Army</h4>${army}</div>
         <div class="fact"><h4>Borders</h4><div class="nbs">${nbs}</div></div>
       </div>
@@ -2884,9 +3403,9 @@ const Art = (function () {
           ${['food', 'materials', 'weapons'].map(k => `<tr><td>${k.charAt(0).toUpperCase() + k.slice(1)}</td><td>${Game.price(k, true, 0).toFixed(2)}</td><td>${Game.price(k, false, 0).toFixed(2)}</td></tr>`).join('')}</table>
           <small>Money per unit. Prices drift each turn and merchants haggle.</small></div>
         <div><h3>Armies</h3><table class="led"><tr><th></th><th>Soldiers</th><th>Experience</th></tr>
-          ${Game.owned(0).map(t => `<tr><td><button class="nb" type="button" data-sel="${t.id}">${esc(t.name)}${me.capital === t.id ? ' ★' : ''}</button></td><td>${t.army.b === 2 ? '[' + fmt(t.army.n) + ']' : fmt(t.army.n)}</td><td>${Game.levelOf(t.army.q)} · ${Game.qualityLabel(t.army.q)}</td></tr>`).join('')}</table>
+          ${Game.owned(0).map(t => `<tr><td><button class="nb" type="button" data-sel="${t.id}">${esc(t.name)}${me.capital === t.id ? ' ★' : ''}</button></td><td>${t.army.b === 2 ? '[' + fmt(t.army.n) + ']' : fmt(t.army.n)}</td><td>${Game.qualityLabel(t.army.q)} (${Game.levelOf(t.army.q)})</td></tr>`).join('')}</table>
           <small>100 recruits cost ${Game.COST.recruitW} weapons and ${Game.COST.recruitM} materials. Every 100 soldiers eat 1 food and draw 0.4 money a turn.</small></div>
-        <div><h3>Meeting</h3><p class="hint">Talking costs nothing.</p>
+        <div><h3>Meeting</h3><p class="hint">Talking costs nothing.</p>${(S.promises || []).length ? `<p class="hint">Promises you owe: ${S.promises.map(p => `${esc(S.terr[p.terr].name)} (${esc(Game.PROMISE_TEXT[p.concern])}, ${p.due - S.turn} season${p.due - S.turn === 1 ? '' : 's'} left)`).join('; ')}.</p>` : ''}
           <div class="row" style="margin-top:6px"><button class="btn" type="button" data-meet='{"kind":"advisor"}'>Advisor</button><button class="btn" type="button" data-meet='{"kind":"general"}'>Commander</button><button class="btn" type="button" data-meet='{"kind":"citizen","terr":${S.terr[sel] && S.terr[sel].owner === 0 ? sel : me.capital}}'>Citizens</button></div></div>`;
     } else if (tab === 'courts') {
       const met = S.civs.filter(c => c.id !== 0 && c.met), unmet = S.civs.filter(c => c.id !== 0 && !c.met && c.alive).length;
@@ -3008,9 +3527,10 @@ const Art = (function () {
       return o.join('');
     }
     if (sc.kind === 'envoy') return sc.pending ? b('Welcome. Your town may join my kingdom.', 'Yes, I accept. Your town is welcome in my kingdom.') + b('No. I will not take you in.', 'No, I refuse.') : '';
+    if (sc.kind === 'citizen' && sc.dilemma) return sc.settled ? b('Go in peace.') : sc.opts.map(o => b(o)).join('') + ((AI.state === 'on' && AI.mode !== 'off') ? b('Tell me more before I decide.') : '');
     if (sc.kind === 'citizen') return sc.settled ? b('Go in peace.') : b('Granted: ' + sc.grantLabel + '.') + b('I promise to look into it.') + b('I cannot help you.') + ((AI.state === 'on' && AI.mode !== 'off') ? b('Tell me more about life in your town.') : '');
-    if (sc.kind === 'general') return b('Where are we weakest?') + b('What should we attack, and with how many?') + b('How do battles work?');
-    return b('What do you advise?') + b('Where should I spend my money?') + b('Who can I trust among the other rulers?');
+    if (sc.kind === 'general') return ['What do you advise?', 'Where are we weakest?', 'What should we attack, and with how many?', 'How many men can we raise?', 'What do we know of the enemy?', 'Tell me about sieges', 'What about our allies?', 'How do battles work?'].map(x => b(x)).join('');
+    return ['What do you advise?', 'Where should I spend my money?', 'How is our food?', 'How are my people?', 'What promises have I made?', 'Who can I trust among the other rulers?', 'Tell me about the free folk', 'Should I change taxes?'].map(x => b(x)).join('');
   }
   function renderScene() {
     const el = $('#scene');
@@ -3018,13 +3538,15 @@ const Art = (function () {
     const S = st(), sc = scene;
     let extra = '';
     if (sc.kind === 'envoy' && sc.pending) extra = `<div class="pend">Offers to join your kingdom peacefully. Answer in your own words.</div>`;
+    if (sc.kind === 'citizen' && sc.dilemma && !sc.settled) extra = `<div class="pend">Asks for your judgement. Every choice pleases someone and angers someone.</div>`;
+    const owed = sc.kind === 'citizen' && (S.promises || []).find(p => p.terr === sc.terr);
     if (sc.kind === 'leader') {
       const r = Game.rel(0, sc.civ), d = Game.dip(0, sc.civ);
       extra = `<div class="relbox"><div class="meter ${r < -30 ? 'bad' : r < 10 ? 'warn' : ''}"><i style="width:${(r + 100) / 2}%"></i></div>Relations ${r} (${Game.relLabel(r)})<br>${d.war ? 'At war' : 'At peace'}${d.trade ? ' · trade agreement' : ''}${d.pact ? ' · military pact' : ''}</div>`;
       if (sc.pending) extra += `<div class="pend">${{ trade_deal: 'Offers a trade agreement', military_pact: 'Offers a military pact', peace: 'Offers peace', tribute: 'Demands ' + sc.pending.amount + ' money', arms: 'Calls you to war against ' + (sc.pending.against != null ? esc(S.civs[sc.pending.against].short) : '') }[sc.pending.type]}. Answer in your own words.</div>`;
     } else if (sc.kind === 'citizen') {
       const t = S.terr[sc.terr];
-      extra = `<div class="relbox"><div class="meter ${t.opinion < 35 ? 'bad' : t.opinion < 50 ? 'warn' : ''}"><i style="width:${t.opinion.toFixed(0)}%"></i></div>Opinion in ${esc(t.name)}: ${Math.round(t.opinion)}</div>`;
+      extra = `<div class="relbox"><div class="meter ${t.opinion < 35 ? 'bad' : t.opinion < 50 ? 'warn' : ''}"><i style="width:${t.opinion.toFixed(0)}%"></i></div>Opinion in ${esc(t.name)}: ${Math.round(t.opinion)}</div>` + extra + (owed ? `<div class="pend">You promised them ${esc(Game.PROMISE_TEXT[owed.concern])}; ${owed.due - S.turn} season${owed.due - S.turn === 1 ? '' : 's'} left.</div>` : '');
     }
     const lines = sc.lines.map(l => l.who === 'them' ? `<p class="l-them"><b>${esc(sc.name)}</b>${esc(l.x)}</p>` : l.who === 'you' ? `<p class="l-you">${esc(l.x)}</p>` : `<p class="l-sys${l.bad ? ' bad' : ''}">${esc(l.x)}</p>`).join('') + (thinking ? `<p class="e-think">${esc(sc.name.split(' ').slice(0, 2).join(' '))} considers</p>` : '');
     const keep = document.activeElement && document.activeElement.id === 'scText' ? $('#scText').value : '';
@@ -3089,38 +3611,66 @@ const Art = (function () {
   function showCommands() {
     const S = st(), me = S.civs[0], cap = S.terr[me.capital], mine = Game.owned(0);
     const other = mine.find(t => t.id !== cap.id && cap.nb.includes(t.id)) || mine.find(t => t.id !== cap.id) || cap;
-    const nbr = S.terr.find(t => t.seen && t.owner !== 0 && mine.some(m => m.nb.includes(t.id))), from = nbr ? mine.find(m => m.nb.includes(nbr.id)) : cap;
-    const civ = S.civs.find(c => c.id !== 0 && c.met && c.alive), cn = civ ? civ.short : 'a realm you have met';
+    const near = t => mine.some(m => m.nb.includes(t.id));
+    const nbr = S.terr.find(t => t.seen && t.owner !== 0 && near(t)), from = nbr ? mine.find(m => m.nb.includes(nbr.id)) : cap;
+    const free = S.terr.find(t => t.seen && t.owner < 0 && t.rebelOf == null && near(t)) || S.terr.find(t => t.seen && t.owner < 0);
+    const met = S.civs.filter(c => c.id !== 0 && c.met && c.alive), civ = met[0], cn = civ ? civ.short : 'Kharsa', cn2 = met[1] ? met[1].short : (civ && civ.short !== 'Norvald' ? 'Norvald' : 'Aurun');
+    const ally = met.find(c => Game.dip(0, c.id).pact), foe = met.find(c => Game.dip(0, c.id).war);
     const ex = (text) => `<li><button class="idea" type="button" data-fill="${esc(text)}" data-close>${esc(text)}</button></li>`;
-    const G = (title, list) => `<h3>${title}</h3><ul class="cmds">${list.map(ex).join('')}</ul>`;
-    modal(`<h2 id="mTitle">Commands</h2><p>Click any example to put it in the box, then change the names and numbers to suit. Territory and realm names must be spelled as on the map.</p>` +
-      G('Realm', ['taxes to 25', 'invest in agriculture', 'invest in production', 'invest in military', 'invest in education', 'buy 30 food', 'sell 20 materials', `hold a festival in ${cap.name}`, `move capital to ${other.name}`]) +
-      G('Armies', [`recruit 300 in ${cap.name}`, `train ${cap.name}`, `move 200 from ${cap.name} to ${other.name}`, nbr ? `attack ${nbr.name} from ${from.name} with 500` : 'attack a neighbouring territory from one of yours', `bunker ${cap.name}`, `leave bunkers ${cap.name}`]) +
-      G('Scouts and Spies', ['explore', nbr ? `scout ${nbr.name}` : 'scout a neighbouring territory', `scout ${cn}`, `spy on ${cn}`]) +
-      G('Diplomacy', [`meet ${cn}`, `trade agreement with ${cn}`, `pact with ${cn}`, `gift 30 money to ${cn}`, nbr && nbr.owner < 0 ? `send diplomats to ${nbr.name} offering 40 money and 20 food` : 'send diplomats to a free territory offering 40 money', `declare war on ${cn}`, `propose peace to ${cn}`, `end trade agreement with ${cn}`]) +
-      G('Meeting', ['talk to my advisor', 'talk to my commander', `visit citizens of ${cap.name}`]) +
-      G('Turn', ['end turn']) + `<div class="row"><button class="btn primary" type="button" data-close>Back to the map</button></div>`);
+    const G = (title, note, list) => `<h3>${title}</h3>${note ? `<p class="hint">${note}</p>` : ''}<ul class="cmds">${list.map(ex).join('')}</ul>`;
+    const fn = free ? free.name : 'Grimfen', tn = nbr ? nbr.name : 'Grimfen';
+    modal(`<h2 id="mTitle">All commands</h2><p>Click any example to put it in the box, then change the names and numbers to suit. Territory and kingdom names must be spelled as on the map.</p>` +
+      G('Realm', '', ['taxes to 25', 'lower taxes', 'raise taxes', 'invest in agriculture', 'invest in production', 'invest in military', 'invest in education', 'buy 30 food', 'sell 20 materials', `hold a festival in ${cap.name}`, `move capital to ${other.name}`, `keep my promise to ${cap.name}`]) +
+      G('Armies', 'An army can march or attack only into a neighbouring territory, once per turn.', [`recruit 300 in ${cap.name}`, `raise maximum soldiers in ${cap.name}`, `train ${cap.name}`, `move 200 from ${cap.name} to ${other.name}`, `attack ${tn} from ${from.name} with 500`, `attack ${tn}`, `bunker ${cap.name}`, `leave bunkers ${cap.name}`, `besiege ${tn} from ${from.name}`, `lift siege at ${from.name}`]) +
+      G('Scouts and Spies', '', ['explore', `scout ${tn}`, `scout ${cn}`, `spy on ${cn}`, `sabotage ${tn}`, `sabotage ${cn}`]) +
+      G('Diplomacy', 'Offering goods to a free territory asks it to join you peacefully; offering them to a kingdom is a gift.', [`meet ${cn}`, `offer 40 money to ${fn}`, `offer 60 money and 20 food to ${fn}`, `offer 40 money to ${cn}`, `trade agreement with ${cn}`, `pact with ${cn}`, `ask ${ally ? ally.short : cn} to join the war against ${foe ? foe.short : cn2}`, `declare war on ${cn}`, `propose peace to ${cn}`, `end trade agreement with ${cn}`, `end pact with ${cn}`]) +
+      G('Meeting', 'Inside an audience, ask your advisor or commander about money, food, your people, promises, other kingdoms, weak points, targets, sieges or allies.', ['talk to my advisor', 'talk to my commander', `visit citizens of ${cap.name}`, `meet ${cn}`]) +
+      G('Turn', '', ['end turn', 'help']) + `<div class="row"><button class="btn primary" type="button" data-close>Back to the map</button></div>`);
   }
   const LOGO = `<svg class="logo" viewBox="0 0 120 124" aria-hidden="true"><g transform="rotate(-42 60 72)"><path d="M56 30L60 14L64 30V92H56Z" fill="#c9d0d4" stroke="#525a61" stroke-width="2" stroke-linejoin="round"/><path d="M60 24V90" stroke="#8a949b" stroke-width="1.6"/><rect x="43" y="91" width="34" height="7" rx="3" fill="#d4a94a" stroke="#7a5d1c" stroke-width="2"/><rect x="56.5" y="98" width="7" height="14" fill="#6b4a2e" stroke="#3f2a18" stroke-width="1.5"/><circle cx="60" cy="116" r="5" fill="#d4a94a" stroke="#7a5d1c" stroke-width="2"/></g><g transform="rotate(42 60 72)"><path d="M56 30L60 14L64 30V92H56Z" fill="#c9d0d4" stroke="#525a61" stroke-width="2" stroke-linejoin="round"/><path d="M60 24V90" stroke="#8a949b" stroke-width="1.6"/><rect x="43" y="91" width="34" height="7" rx="3" fill="#d4a94a" stroke="#7a5d1c" stroke-width="2"/><rect x="56.5" y="98" width="7" height="14" fill="#6b4a2e" stroke="#3f2a18" stroke-width="1.5"/><circle cx="60" cy="116" r="5" fill="#d4a94a" stroke="#7a5d1c" stroke-width="2"/></g><path d="M40 38L35 12L49 24L60 6L71 24L85 12L80 38Z" fill="#d4a94a" stroke="#7a5d1c" stroke-width="2.5" stroke-linejoin="round"/><rect x="39" y="37" width="42" height="9" rx="2" fill="#e3bd62" stroke="#7a5d1c" stroke-width="2.5"/><circle cx="60" cy="41.500" r="3" fill="#a8323a"/><circle cx="48" cy="41.500" r="2.200" fill="#2f6f8f"/><circle cx="72" cy="41.500" r="2.200" fill="#2f6f8f"/><circle cx="35" cy="12" r="3" fill="#e3bd62" stroke="#7a5d1c" stroke-width="1.5"/><circle cx="60" cy="6" r="3" fill="#e3bd62" stroke="#7a5d1c" stroke-width="1.5"/><circle cx="85" cy="12" r="3" fill="#e3bd62" stroke="#7a5d1c" stroke-width="1.5"/></svg>`;
-  function showHelp(first) {
-    modal(`<div class="hero">${LOGO}<h2 id="mTitle">Crown <i>&amp;</i> Conquest</h2><div class="tagline">How to play</div></div>
+  /* The welcome: shown on a first visit and at the start of every new game. */
+  function showIntro(kind) {
+    modal(`<div class="hero">${LOGO}<h2 id="mTitle">Crown <i>&amp;</i> Conquest</h2></div>
       <p>Welcome to Crown &amp; Conquest! This is a turn-based strategy game set in a fictional medieval world.</p>
       <p>The objective of the game is to expand your kingdom through a combination of trade, diplomacy, and war. Think of it as a crossover between Catan and Risk.</p>
       <p>You start as the ruler of a small kingdom on a wide continent. Drag the map to move it, scroll or pinch to zoom. Each turn your territories yield money, food, materials and weapons. Spend them as you like, talk to whoever you like, then press <b>End turn</b> and the other kingdoms (controlled by the computer) will make their moves.</p>
+      <p>At any time, click <b>How to play</b> for more detailed instructions.</p>
+      <div class="row">${kind === 'first' ? '<button class="btn primary" type="button" data-setup>Set up my kingdom</button><button class="btn" type="button" data-close>Start playing</button>' : '<button class="btn primary" type="button" data-close>Begin</button>'}<button class="btn" type="button" data-help>How to play</button></div>`);
+  }
+  function showHelp() {
+    const cap = esc(st().terr[st().civs[0].capital].name);
+    modal(`<div class="hero small">${LOGO}<h2 id="mTitle">How to play</h2></div>
       ${EDITION === 'web' ? `<h3>Giving orders</h3>
-      <p>Type short commands in the Chronicle box, such as "recruit 300 in ${esc(st().terr[st().civs[0].capital].name)}" or "invest in agriculture", and press Enter. The <b>All commands</b> button under the Chronicle lists every command with examples you can click. Clicking a territory also offers ready-made orders. In an audience, answer with the suggested replies or a few plain words such as "yes", "no", "trade agreement", "pact", "peace" or "gift 30 money". Everything said to you is kept in the Chronicle so you can scroll back and reread it.</p>` : `<h3>Just write what you want</h3>
-      <p>There are no menus of choices. Type orders in the Chronicle box the way you would tell a game master. Everything said to you, including your advisor's counsel, is kept in the Chronicle so you can scroll back and reread it. For example: "Raise 300 soldiers in the capital and send scouts north", "Throw a feast for the miners", "Offer the Doge grain for iron". Inside an audience, simply speak to the person.</p>`}
+      <p>Type short commands in the Chronicle box, such as "recruit 300 in ${cap}" or "invest in agriculture", and press Enter. <b>All commands</b>, under the Chronicle, lists every command with examples you can click. Clicking a territory on the map also offers ready-made orders for it. Everything said to you is kept in the Chronicle so you can scroll back and reread it.</p>` : `<h3>Giving orders</h3>
+      <p>Type orders in the Chronicle box the way you would tell a game master: "Raise 300 soldiers in the capital and send scouts north", "Throw a feast for the miners", "Offer the Doge grain for iron". <b>All commands</b> lists plain commands that always work. Everything said to you is kept in the Chronicle so you can scroll back and reread it.</p>`}
       <h3>Your realm</h3>
-      <ul><li><b>Taxes</b> bring money but slow food production and anger people.</li><li><b>Investments</b> cost money and raise output for good: agriculture (food), production (materials), military (weapons), education (a little of everything).</li><li><b>Soldiers</b> cost weapons and materials to raise, then food and pay every turn. Training makes each one count for more.</li><li><b>Opinion</b> in each territory drives its yields. If it stays below 30 for three turns running, the peasants revolt: the territory turns hostile and you must win it back in battle.</li><li><b>Fortune</b> takes a hand now and then: festivals, fires, bumper harvests, fevers and windfalls.</li><li>The <b>market</b> buys and sells food, materials and weapons at shifting prices.</li></ul>
+      <ul><li><b>Taxes</b> bring money but slow food production and anger people.</li>
+      <li><b>Investments</b> cost money and raise output for good: agriculture (food), production (materials), military (weapons), education (a little of everything).</li>
+      <li><b>Happiness</b> pays. A territory's output rises and falls with its people's opinion of you: about 40% less when they hate you, 40% more when they love you. The territory sheet shows the exact figure.</li>
+      <li><b>Recruits</b> cost weapons and materials, then food and pay every turn. How many a territory can give each season depends on its people, its country (horsemen of the steppe and mountain folk give more, fishers and marsh folk fewer), how happy they are, and whether they are your own folk or a conquered people.</li>
+      <li>If a territory's opinion stays below 30 for several turns running (three on Knight; a large garrison buys time), the peasants revolt and you must win it back in battle.</li>
+      <li><b>Fortune</b> takes a hand now and then: festivals, fires, bumper harvests, fevers and windfalls. The <b>market</b> buys and sells goods at shifting prices.</li></ul>
+      <h3>Meeting people</h3>
+      <ul><li><b>Citizens</b> come to court with requests and with judgements. A request can be granted, promised or refused. Grants please them less each time the same town asks, and an angry town is not bought cheaply. A promise costs nothing today, but it is recorded: keep it within four seasons ("keep my promise to ${cap}") or the town turns on you and distrusts your word for years. Judgements, such as a deserter's pardon or a feud over water, have no right answer: each choice pleases some and angers others.</li>
+      <li><b>Your advisor</b> keeps the treasury and the seals. Ask about money and what to invest in, food, your people's mood, taxes, the market, the free folk, your promises, and which kingdoms can be trusted.</li>
+      <li><b>Your commander</b> leads the armies. Ask where you are weakest, what to attack and with how many soldiers, how many men you can raise, what is known of the enemy, sieges, and your allies.</li>
+      <li><b>Other kingdoms</b>: meet their rulers to bargain for trade agreements, pacts, peace or gifts. Each has a temperament and a memory. Gifts warm them only slowly, and less each time. They will swear a military pact only once you have proved yourself, by keeping a trade agreement for four seasons or by sharing an enemy. A kingdom that means war first gathers its soldiers on your border; your advisor and commander will warn you when they see it.</li></ul>
       <h3>War</h3>
-      <ul><li>A battle happens when an army marches into a neighbouring territory held by an enemy or by free folk. The chance of winning follows your share of the combined strength; the bigger force usually wins, and the underdog always keeps a small chance.</li><li><b>Experience</b> wins battles. Every army has a level: the number of battles its soldiers have fought. Level 0 is inexperienced, 1 to 2 well-drilled, 3 to 5 veteran, 6 and above legendary, and each level makes the army 10% stronger. Survivors of a battle, win or lose, gain a level. Fresh recruits and reinforcements dilute it, because the level is averaged over everyone in the army. Drill can lift an inexperienced army to level 1, no further.</li><li>Both sides always lose soldiers. If the attacker wins, they take the territory; if not, they fall back.</li><li><b>Bunkering down</b> takes a full turn and then makes defenders much harder to beat, but a bunkered army cannot march until it spends a turn breaking camp.</li><li><b>Scouts</b> count enemy garrisons. <b>Spies</b> report where a rival plans to strike next, but they are sometimes caught and sometimes wrong.</li><li>If your <b>capital</b> falls, the enemy loots your treasury. You can move the court somewhere safer.</li></ul>
+      <ul><li>A battle happens when an army marches into a neighbouring territory held by an enemy or by free folk. The chance of winning follows your share of the combined strength; the bigger force usually wins, and the underdog always keeps a small chance. Both sides always lose soldiers.</li>
+      <li><b>Experience</b>: every army has a level, the number of battles its soldiers have fought. 0 is inexperienced, 1 to 2 well-drilled, 3 to 5 veteran, 6 and above legendary, and each level adds 10% strength. Survivors gain a level, win or lose; new recruits dilute it. Drill lifts an inexperienced army to level 1, no further.</li>
+      <li><b>Bunkering down</b> takes a turn and then makes defenders much harder to beat (x1.6), but a bunkered army cannot march until it spends a turn breaking camp.</li>
+      <li><b>Sieges</b>: dig siege lines next to a bunkered enemy and, from the following turn, its bunkers protect it far less (x1.24 instead of x1.6). The besieging army may then attack only that territory until you lift the siege.</li>
+      <li><b>Scouts</b> count enemy garrisons. <b>Spies</b> report where a rival plans to strike next, but are sometimes caught and sometimes wrong. <b>Sabotage</b> (35 money) rarely works, but when it does it kills soldiers or collapses a garrison's bunkers; a caught saboteur angers the victim.</li>
+      <li><b>Allies at war with the same enemy may march through each other's land.</b> Move your soldiers into an ally's territory that borders the enemy, then attack from there; anything you capture is yours. Your allies will do the same through your land. Ask an ally to join your war with "ask ... to join the war against ...".</li>
+      <li>If your <b>capital</b> falls, the enemy loots your treasury. You can move the court somewhere safer.</li></ul>
       <h3>Diplomacy</h3>
-      <ul><li>Every realm has its own lore, different each game: what it is famed for, its faith, and its old friends and enemies. Read it under Courts; it shapes how rulers treat you and each other.</li><li>Meet other rulers to bargain, flatter, threaten or trade. They remember how you treat them.</li><li><b>Diplomats</b> can ask a free territory on your border to join you peacefully. Offer money, food, materials or weapons. If the elders agree, their fighters become your soldiers. If they refuse, they say why: some can be won with a better offer, and some will never agree and must be taken by force.</li><li>Free folk watch what you do. Conquer one free town and its neighbours may arm, strike back at you, or send an elder asking to join you in peace.</li><li>A <b>trade agreement</b> earns both sides money every turn. A <b>military pact</b> makes you allies: you are expected to fight for each other.</li><li>Breaking your word costs you trust with every court.</li></ul>
-      <h3>Difficulty</h3>
-      <p>Choose Squire, Knight or Lord when you start a new game. Harder settings make improvements cost more, neighbours more aggressive, bargains harder to strike, and fires, fevers and revolts more likely. Battles follow the same rules on every setting.</p>
+      <ul><li>Every realm has its own lore, different each game: what it is famed for, its faith, and its old friends and enemies. Read it under Courts.</li>
+      <li>Offer goods to a <b>free territory</b> on your border to ask it to join you peacefully ("offer 40 money and 20 food to ..."). If the elders agree, their fighters become your soldiers. If they refuse, they say why: some can be won with a better offer, and some never.</li>
+      <li>Free folk watch what you do. Conquer one free town and its neighbours may arm, strike back at you, or send an elder asking to join you in peace.</li>
+      <li>A <b>trade agreement</b> earns both sides money every turn. A <b>military pact</b> makes you allies. Breaking your word costs you trust with every court.</li></ul>
       <h3>Winning</h3>
       <p>Hold every territory in the world yourself, or together with rulers who share a military pact with you. Lose your last territory and your story ends.</p>
-      <div class="row">${first ? '<button class="btn primary" type="button" data-setup>Set up my kingdom</button><button class="btn" type="button" data-close>Start playing</button>' : '<button class="btn primary" type="button" data-close>Back to the map</button>'}</div>`);
+      <div class="row"><button class="btn primary" type="button" data-close>Back to the map</button></div>`);
   }
   const COLORS = [['Gold', '#d4a94a'], ['Crimson', '#d9596a'], ['Amber', '#e08a3c'], ['Rose', '#e08ab4'], ['Violet', '#a882dc'], ['Sapphire', '#5f8fe6'], ['Turquoise', '#3fc4c0'], ['Emerald', '#4cc46e'], ['Ivory', '#e9e3d0'], ['Slate', '#9fb0c4']];
   /* Any colour is allowed, but one too dark to read map labels on is lightened until it is not. */
@@ -3186,7 +3736,7 @@ const Art = (function () {
     if (q('[data-new]')) { showNew(false); return; }
     if (q('#scClose')) { closeScene(); return; }
     if (q('#btnEnd')) { endTurn(); return; }
-    if (q('#btnHelp')) { showHelp(false); return; }
+    if (q('#btnHelp') || q('[data-help]')) { showHelp(); return; }
     if (q('[data-setup]')) { showNew(true); return; }
     if (q('#btnNew')) { showNew(false); return; }
   });
@@ -3199,7 +3749,7 @@ const Art = (function () {
       const dsel = document.querySelector('input[name="nDiff"]:checked'), diff = dsel ? dsel.value : 'knight';
       const color = readable(picked ? (picked.value === 'custom' ? $('#nCustom').value : picked.value) : '#d4a94a');
       closeModal(); scene = null; sceneQueue.length = 0; renderScene();
-      Game.newGame({ realm, ruler, color, diff }); intro(); sel = st().civs[0].capital; save(); applyColor(); renderAll(); homeView();
+      Game.newGame({ realm, ruler, color, diff }); intro(); sel = st().civs[0].capital; save(); applyColor(); renderAll(); homeView(); showIntro('new');
     }
   });
   document.addEventListener('keydown', e => {
@@ -3285,7 +3835,7 @@ const Art = (function () {
     applyColor(); renderAll(); homeView(); soundLabels();
     Story.aiReady.then(() => { renderLog(); renderIdeas(); });
     if (st().over) showOver(); else nextScene();
-    if (!pf.seenHelp && !st().over && !scene) { showHelp(true); setPref('seenHelp', true); }
+    if (!pf.seenHelp && !st().over && !scene) { showIntro('first'); setPref('seenHelp', true); }
   }
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => Game.state);
