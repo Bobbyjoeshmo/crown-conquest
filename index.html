@@ -20,7 +20,7 @@
   /* Layout idea: a chart room at night. The map is the table in the middle; the realm's ledgers sit to its left, the chronicler writes in a column on the right. One committed dark theme. */
   --ink: #0c181c; --panel: #132529; --panel-2: #1a3137; --line: #2c4a52;
   --paper: #ebe2cc; --muted: #9db0ab; --brass: #d4a94a; --danger: #dc6f59; --good: #6bb596;
-  --sea: #17323a; --shoal: #25525c;
+  --sea: #4a8bab; --shoal: #8cc3d8;
   --st-yours: #d4a94a; --st-ally: #5aa98c; --st-friend: #7ba6cc; --st-neutral: #aaa08c; --st-free: #818a6b; --st-enemy: #c4503e; --st-unknown: #1d363d;
   --brand: 'UnifrakturCook', 'Pirata One', 'Old English Text MT', Georgia, serif;
   --display: 'Pirata One', 'Almendra', 'Palatino Linotype', Georgia, serif;
@@ -61,7 +61,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 400; text-wrap: balance; }
 .btn:disabled { opacity: 0.45; cursor: default; }
 
 /* ---------- main layout ---------- */
-main { display: grid; grid-template-columns: 296px minmax(0, 1fr) 380px; min-height: 0; }
+main { display: grid; grid-template-columns: 350px minmax(0, 1fr) 320px; min-height: 0; }
 .leftcol { display: contents; }
 .side { grid-column: 1; grid-row: 1; overflow-y: auto; border-right: 1px solid var(--line); min-height: 0; }
 .center { grid-column: 2; grid-row: 1; overflow-y: auto; min-height: 0; padding: 14px 16px 18px; }
@@ -75,7 +75,17 @@ main { display: grid; grid-template-columns: 296px minmax(0, 1fr) 380px; min-hei
 .mapctl { position: absolute; right: 8px; top: 8px; display: flex; gap: 4px; }
 .mapctl button { min-width: 32px; height: 30px; padding: 0 9px; border: 1px solid var(--line); border-radius: 3px; background: rgba(12, 24, 28, 0.88); font-weight: 700; font-size: 14px; }
 .mapctl button:hover { border-color: var(--brass); color: var(--brass); }
-.halo { fill: none; stroke: var(--shoal); stroke-width: 11; stroke-linejoin: round; opacity: 0.55; }
+.halo { fill: none; stroke: var(--shoal); stroke-width: 11; stroke-linejoin: round; opacity: 0.6; }
+.river-bank { fill: none; stroke: #1d4f66; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.55; pointer-events: none; }
+.river { fill: none; stroke: #7cc4e2; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.ridge { fill: none; stroke: #3d342a; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; pointer-events: none; }
+.pass { fill: none; stroke: #3d342a; stroke-width: 2; stroke-dasharray: 2 5; opacity: 0.6; pointer-events: none; }
+.peak { fill: #7d7366; stroke: #2e2820; stroke-width: 1.2; stroke-linejoin: round; pointer-events: none; }
+.snow { fill: #f4f0e6; pointer-events: none; }
+.ticon { pointer-events: none; }
+.ticon-inline { width: 18px; height: 18px; vertical-align: -4px; }
+.sw.river { background: #7cc4e2; border-color: #1d4f66; height: 5px; border-radius: 3px; }
+.sw.ridge { background: none; border: 0; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 12px solid #7d7366; border-radius: 0; }
 .land { stroke: #0c181c; stroke-width: 1.4; stroke-linejoin: round; cursor: pointer; transition: filter 0.15s; }
 .land:hover { filter: brightness(1.12); }
 .land:focus-visible { outline: none; stroke: #fff; stroke-width: 3; }
@@ -84,7 +94,7 @@ main { display: grid; grid-template-columns: 296px minmax(0, 1fr) 380px; min-hei
 .siegering { fill: none; stroke: #ff6b52; stroke-width: 3; stroke-dasharray: 7 5; stroke-linejoin: round; pointer-events: none; }
 .sw.siege { background: none; border: 2px dashed #ff6b52; }
 .selring { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linejoin: round; pointer-events: none; }
-.tname { font: italic 700 16px var(--map); fill: #14110a; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: rgba(255, 250, 235, 0.5); stroke-width: 2.6px; stroke-linejoin: round; }
+.tname { font: italic 700 14px var(--map); fill: #14110a; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: rgba(255, 250, 235, 0.5); stroke-width: 2.6px; stroke-linejoin: round; }
 .tcount { font: 700 14px var(--ui); fill: #14110a; pointer-events: none; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: rgba(255, 250, 235, 0.45); stroke-width: 2.2px; }
 .binit { font: 700 9.5px var(--ui); fill: #fff; text-anchor: middle; pointer-events: none; }
 .bdot { stroke: #0c181c; stroke-width: 1; pointer-events: none; }
@@ -219,6 +229,17 @@ table.led th { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.0
 
 /* ---------- dialogs ---------- */
 .sheetbox:focus { outline: none; }
+.sheetbox { position: relative; }
+.xclose { position: absolute; top: 10px; right: 12px; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: var(--panel-2); color: var(--paper); font: 24px/1 var(--ui); display: grid; place-items: center; padding: 0 0 3px; z-index: 1; }
+.xclose:hover { border-color: var(--brass); color: var(--brass); }
+.intro { text-align: center; }
+.intro p { margin: 0 auto 18px !important; max-width: 58ch; line-height: 1.6; }
+.intro .row { justify-content: center; margin-top: 26px; }
+.ctx { position: fixed; z-index: 30; min-width: 220px; background: var(--panel); border: 1px solid var(--brass); border-radius: 4px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55); padding: 4px 0; }
+.ctx[hidden] { display: none; }
+.ctx-head { font-family: var(--display); font-size: 19px; color: var(--brass); padding: 4px 14px 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.ctx-item { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 7px 14px; font: 16px var(--story); color: var(--paper); }
+.ctx-item:hover, .ctx-item:focus-visible { background: var(--panel-2); color: var(--brass); outline: none; }
 .sheetbox { width: min(640px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 22px 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); max-height: 100%; overflow-y: auto; }
 .hero { text-align: center; padding: 4px 0 10px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
 .hero .logo { width: 118px; height: auto; }
@@ -249,7 +270,7 @@ table.led th { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.0
 
 /* ---------- narrower screens ---------- */
 @media (max-width: 1279px) {
-  main { grid-template-columns: minmax(0, 1fr) 380px; }
+  main { grid-template-columns: minmax(0, 1fr) 320px; }
   .leftcol { display: block; overflow-y: auto; min-height: 0; grid-column: 1; grid-row: 1; }
   .side, .center { overflow: visible; border-right: 0; }
   .side { border-top: 1px solid var(--line); }
@@ -318,6 +339,7 @@ table.led th { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.0
 </main>
 <div class="veil scene" id="scene" hidden role="dialog" aria-modal="true" aria-labelledby="scName"></div>
 <div class="veil" id="modal" hidden role="dialog" aria-modal="true"></div>
+<div id="ctx" class="ctx" hidden role="menu"></div>
 <script>
 const EDITION = 'web';
 /* ===== Crown & Conquest — world data and map geometry ===== */
@@ -336,7 +358,7 @@ function mulberry(a) {
 }
 
 const TERRAINS = {
-  plains:    { label: 'Open plains',      food: 14, materials: 4,  weapons: 2, pop: [9, 14],  def: 1,    trade: 1 },
+  plains:    { label: 'Grassland',      food: 14, materials: 4,  weapons: 2, pop: [9, 14],  def: 1,    trade: 1 },
   valley:    { label: 'River valley',     food: 18, materials: 3,  weapons: 2, pop: [12, 18], def: 1,    trade: 1.1 },
   coast:     { label: 'Coastal lowlands', food: 11, materials: 4,  weapons: 2, pop: [9, 15],  def: 1,    trade: 1.5 },
   forest:    { label: 'Old forest',       food: 7,  materials: 12, weapons: 3, pop: [5, 9],   def: 1.1,  trade: 0.9 },
@@ -345,79 +367,92 @@ const TERRAINS = {
   steppe:    { label: 'Grass steppe',     food: 9,  materials: 3,  weapons: 5, pop: [4, 8],   def: 1,    trade: 0.9 },
   desert:    { label: 'Dry desert',       food: 2,  materials: 5,  weapons: 3, pop: [2, 5],   def: 1.05, trade: 1.3 },
   marsh:     { label: 'Marshland',        food: 6,  materials: 6,  weapons: 2, pop: [3, 6],   def: 1.15, trade: 0.8 },
+  jungle:    { label: 'Jungle',           food: 9,  materials: 10, weapons: 2, pop: [4, 8],   def: 1.2,  trade: 0.85 },
 };
 const NAMES = {
-  plains: ['Oakmere', 'Fallowfield', 'Amberley', 'Wheatmarch', 'Goldenreach', 'Larkfield', 'Broadacre', 'Hartsease', 'Meadhollow', 'Barleymow', 'Skylark Down', 'Yellowfield'],
-  valley: ['Brightwater', 'Oxbow', 'Silverrun', 'Twinfords', 'Willowdeep', 'Riversend', 'Greenwash', 'Mill Reach', 'Otterford', 'Alderwater', 'Stillbrook', 'Weirside'],
-  coast: ['Kestrel Bay', 'Saltmouth', 'Gullhaven', 'Pearlstrand', 'Tidewatch', 'Stormquay', 'Whitecliff', 'Selkie Sound', 'Anchorhead', 'Brinewick', 'Cormorant Rock', 'Sandhallow', 'Greywave', 'Lantern Point'],
-  forest: ['Thornwick', 'Ravensholt', 'Eldergrove', 'Mosswood', 'Pinecrest', 'Duskwood', 'Hollowoak', 'Fernhallow', 'Wolfshade', 'Birchfall', 'Greenholt', 'Owlwood'],
-  hills: ['Stonehollow', 'Ironvale', 'Copperdown', 'Harrowgate', 'Cairnmoor', 'Flintridge', 'Greybarrow', 'Tinker Rise', 'Redcairn', 'Shepherds Tor', 'Lowbarrow', 'Emberdown'],
-  mountains: ['Frostgate', 'Highmark', 'Eaglesreach', 'Wyrmrest', 'Skyhold', 'Coldforge', 'Cloudspire', 'Granite Pass', 'Stormhorn', 'Ravenpeak', 'Whitefang', 'Giants Stair'],
-  steppe: ['Windmarch', 'Longgrass', 'Horsehead', 'Bleakwind', 'Tallsky', 'Riders Rest', 'Dustmane', 'Khoros Plain', 'Hawkwind', 'Farhorizon', 'Wolfgrass', 'Thunder Flats'],
-  desert: ['Emberfall', 'Sunscar', 'Redsand', 'Mirage Wells', 'Glassdune', 'Thirstland', 'Bonewhite', 'Scorpion Reach', 'Saltpan', 'Burning Mile', 'Vulture Rock', 'Lost Oasis'],
-  marsh: ['Grimfen', 'Blackmire', 'Reedmere', 'Sallowmarsh', 'Heronwade', 'Fogmoor', 'Peatwater', 'Eelbrook', 'Drownedmere', 'Bitternmoor', 'Willowsink', 'Toadwater'],
+  plains: ['Oakmere', 'Fallowfield', 'Amberley', 'Wheatmarch', 'Goldenreach', 'Larkfield', 'Broadacre', 'Hartsease', 'Meadhollow', 'Barleymow', 'Skylark Down', 'Yellowfield', 'Cloverhaven', 'Sheaf Cross', 'Poppyfield', 'Harrowmead'],
+  valley: ['Brightwater', 'Oxbow', 'Silverrun', 'Twinfords', 'Willowdeep', 'Riversend', 'Greenwash', 'Mill Reach', 'Otterford', 'Alderwater', 'Stillbrook', 'Weirside', 'Ferrymead', 'Brookhallow', 'Kingsford', 'Shallowbend'],
+  coast: ['Kestrel Bay', 'Saltmouth', 'Gullhaven', 'Pearlstrand', 'Tidewatch', 'Stormquay', 'Whitecliff', 'Selkie Sound', 'Anchorhead', 'Brinewick', 'Cormorant Rock', 'Sandhallow', 'Greywave', 'Lantern Point', 'Seawatch', 'Kelpmouth', 'Rocksalt', 'Harbourne'],
+  forest: ['Thornwick', 'Ravensholt', 'Eldergrove', 'Mosswood', 'Pinecrest', 'Duskwood', 'Hollowoak', 'Fernhallow', 'Wolfshade', 'Birchfall', 'Greenholt', 'Owlwood', 'Ashgrove', 'Thicketmere', 'Bramblewood', 'Elkhart'],
+  hills: ['Stonehollow', 'Ironvale', 'Copperdown', 'Harrowgate', 'Cairnmoor', 'Flintridge', 'Greybarrow', 'Tinker Rise', 'Redcairn', 'Shepherds Tor', 'Lowbarrow', 'Emberdown', 'Slatecombe', 'Knollbury', 'Cragmoor', 'Rookhill'],
+  mountains: ['Frostgate', 'Highmark', 'Eaglesreach', 'Wyrmrest', 'Skyhold', 'Coldforge', 'Cloudspire', 'Granite Pass', 'Stormhorn', 'Ravenpeak', 'Whitefang', 'Giants Stair', 'Frostmantle', 'Highcairn', 'Ironcrown', 'Thunderpeak'],
+  steppe: ['Windmarch', 'Longgrass', 'Horsehead', 'Bleakwind', 'Tallsky', 'Riders Rest', 'Dustmane', 'Khoros Plain', 'Hawkwind', 'Farhorizon', 'Wolfgrass', 'Thunder Flats', 'Galloping Plain', 'Stallion Hill', 'Endless Grass', 'Kestrel Steppe'],
+  desert: ['Emberfall', 'Sunscar', 'Redsand', 'Mirage Wells', 'Glassdune', 'Thirstland', 'Bonewhite', 'Scorpion Reach', 'Saltpan', 'Burning Mile', 'Vulture Rock', 'Lost Oasis', 'Ochre Sands', 'Dryreach', 'Sunwell', 'Salt Mirror'],
+  marsh: ['Grimfen', 'Blackmire', 'Reedmere', 'Sallowmarsh', 'Heronwade', 'Fogmoor', 'Peatwater', 'Eelbrook', 'Drownedmere', 'Bitternmoor', 'Willowsink', 'Toadwater', 'Mirefield', 'Frogsmere', 'Sedgemoor', 'Lantern Bog'],
+  jungle: ['Vinehollow', 'Greenmaw', 'Parrot Reach', 'Serpentwood', 'Mangrove Deep', 'Orchid Vale', 'Tigerfall', 'Liana Gate', 'Emberleaf', 'Monkeycross', 'Mistcanopy', 'Jadewild'],
 };
 
-/* The five rival courts. aggr / trade / honor are 0..1 temperaments that drive their choices. */
+/* The nine kinds of rival court. Each game every one of them appears, under a new name, with a new ruler and a new face.
+   aggr / trade / honor are 0..1 temperaments that drive their choices. {short} is the realm's short name, {faith} its faith. */
 const BOTS = [
-  { name: 'Kharsa Khaganate', short: 'Kharsa', leader: 'Khagan Batu-Sel', banner: '#8f2f24', aggr: 0.9, trade: 0.3, honor: 0.5,
+  { arch: 'warlord', aggr: 0.9, trade: 0.3, honor: 0.5, realm: ['{X} Khaganate', 'Horde of {X}'], title: ['Khagan', 'Khatun'],
+    syl: [['Khar', 'Tem', 'Ord', 'Bal', 'Kur', 'Sar', 'Tug', 'Bor', 'Yas', 'Uld'], ['sa', 'ugai', 'an', 'ur', 'tai', 'gar', 'ash', 'ul']],
+    first: [['Batu-Sel', 'Toghrul', 'Arslan', 'Subotai', 'Ogedai', 'Altan', 'Jochi', 'Kaidu'], ['Borte', 'Khulan', 'Yesui', 'Altani', 'Sorghaq', 'Tolun']], last: [''],
     voice: 'a blunt, proud steppe warlord who respects strength, despises flattery and speaks in short hard sentences',
     lines: {
       war: 'You stand in the shadow of ten thousand hooves. Say what you came to say.',
       cold: 'I have little time for soft rulers. Speak quickly.',
-      neutral: 'The grass is tall and my riders are restless. What do you want of Kharsa?',
+      neutral: 'The grass is tall and my riders are restless. What do you want of {short}?',
       warm: 'Ha! The one ruler in this world worth sharing kumis with. Sit.',
-      trade_deal: 'My herds are fat and my smiths idle. Open your markets to Kharsa and both our peoples eat well.',
+      trade_deal: 'My herds are fat and my smiths idle. Open your markets to {short} and both our peoples eat well.',
       military_pact: 'You fight well enough. Ride beside me: your enemies become mine, and mine yours.',
       peace: 'Enough blood for one season. I offer you peace. I will not offer it twice.',
       tribute: 'Your lands lie within reach of my riders. {amount} in coin keeps them grazing elsewhere.',
-      arms: '{enemy} has raised banners against Kharsa. You swore to ride with us. Do you ride?',
-      declare: 'I have watched you long enough. Kharsa takes what the weak cannot hold. We are at war.',
-      yes: 'Good. It is done. A khagan does not sign twice.', no: 'No. Come back when you have something a warrior wants.' } },
-  { name: 'Serene Republic of Lysandra', short: 'Lysandra', leader: 'Doge Isaura Venn', banner: '#2f6f8f', aggr: 0.2, trade: 0.95, honor: 0.6,
-    voice: 'a smooth, witty merchant-princess who weighs everything in coin, loves a clever bargain and thinks war is bad bookkeeping',
+      arms: '{enemy} has raised banners against {short}. You swore to ride with us. Do you ride?',
+      declare: 'I have watched you long enough. {short} takes what the weak cannot hold. We are at war.',
+      yes: 'Good. It is done. The steppe does not sign twice.', no: 'No. Come back when you have something a warrior wants.' } },
+  { arch: 'merchant', aggr: 0.2, trade: 0.95, honor: 0.6, realm: ['Serene Republic of {X}', 'Merchant Republic of {X}'], title: ['Doge', 'Dogaressa'],
+    syl: [['Lys', 'Vel', 'Cor', 'Ser', 'Mir', 'Tav', 'Bel', 'Ven', 'Pal', 'Sal'], ['andra', 'enza', 'issa', 'ona', 'ezzia', 'aro', 'ino', 'ara']],
+    first: [['Marco', 'Teodoro', 'Fabrizio', 'Lorenzo', 'Enrico', 'Pietro'], ['Isaura', 'Lucrezia', 'Bianca', 'Ottavia', 'Serafina', 'Giulia']], last: ['Venn', 'Moretti', 'Calvaro', 'Dandoli', 'Grimani', 'Contarelli'],
+    voice: 'a smooth, witty merchant ruler who weighs everything in coin, loves a clever bargain and thinks war is bad bookkeeping',
     lines: {
       war: 'Every day of this war costs us both a fortune. Have you come to stop the bleeding?',
       cold: 'The Republic\'s ledgers show you in red ink. Persuade me otherwise.',
-      neutral: 'Welcome to Lysandra. Mind the canals. Now, what are you buying or selling?',
+      neutral: 'Welcome to {short}. Mind the canals. Now, what are you buying or selling?',
       warm: 'My favourite customer! The good wine, quickly. What shall we profit from today?',
       trade_deal: 'Your harvests, our ships. A standing trade agreement would enrich us both every single season. Shall we?',
-      military_pact: 'A merchant fleet sails safer in convoy. Lysandra proposes a pact of mutual defence.',
+      military_pact: 'A merchant fleet sails safer in convoy. {short} proposes a pact of mutual defence.',
       peace: 'My accountants weep. Let us end this war and return to honest commerce.',
       tribute: 'Call it a harbour fee: {amount} in coin, and our privateers will overlook your shipping.',
       arms: '{enemy} has attacked the Republic. Our pact names you our defender. Will you honour the contract?',
       declare: 'I dislike war, but I dislike a bad neighbour more. The Republic declares war upon you.',
       yes: 'Splendid. I\'ll have the notaries draw it up before the ink on your smile dries.', no: 'I\'m afraid the numbers simply don\'t add up. Not yet.' } },
-  { name: 'Theocracy of Aurun', short: 'Aurun', leader: 'High Seer Maelis', banner: '#7d5fa3', aggr: 0.45, trade: 0.4, honor: 0.95,
+  { arch: 'priest', aggr: 0.45, trade: 0.4, honor: 0.95, realm: ['Theocracy of {X}', 'Holy See of {X}'], title: ['High Seer', 'High Seer'],
+    syl: [['Aur', 'Sel', 'Hal', 'Cael', 'Ves', 'Oth', 'Elu', 'Sanc'], ['un', 'eth', 'ion', 'ara', 'os', 'im', 'ael']],
+    first: [['Maelis', 'Orren', 'Severin', 'Caedmon', 'Benedek', 'Anselm'], ['Maelis', 'Aldith', 'Ilse', 'Hildreth', 'Sabine', 'Odile']], last: [''],
     voice: 'a solemn, principled priest-ruler who speaks in measured, slightly archaic phrases, never breaks an oath and never forgives a broken one',
     lines: {
-      war: 'The Flame sees what you have done. Speak, and it will judge your words.',
+      war: 'Your deeds have been laid before {faith}. Speak, and be judged.',
       cold: 'Your deeds trouble the Conclave. I listen, but I do not yet trust.',
-      neutral: 'Peace of the Flame upon you. What brings you before the Seer?',
-      warm: 'Friend of Aurun, the Flame burns brighter for your coming.',
-      trade_deal: 'Let grain and goods pass freely between our peoples, under oath. Aurun keeps its oaths.',
-      military_pact: 'Swear with us before the Flame: whoever strikes one of us strikes both. Aurun has never broken such a vow.',
-      peace: 'Enough souls have been sent to the Flame. Aurun offers an honest peace.',
+      neutral: 'Peace of {faith} upon you. What brings you before the Seer?',
+      warm: 'Friend of {short}, we give thanks to {faith} for your coming.',
+      trade_deal: 'Let grain and goods pass freely between our peoples, under oath. {short} keeps its oaths.',
+      military_pact: 'Swear with us before {faith}: whoever strikes one of us strikes both. {short} has never broken such a vow.',
+      peace: 'Enough souls have gone to their rest. {short} offers an honest peace.',
       tribute: 'The Conclave asks a tithe of {amount} in coin, as token of your good faith.',
-      arms: '{enemy} has made war on Aurun. You are oath-bound to stand with us. Will you keep your word?',
-      declare: 'The Conclave has spoken. Your rule offends the Flame. Aurun marches against you.',
-      yes: 'Then it is sworn before the Flame, and Aurun will hold to it.', no: 'The Flame does not counsel it. My answer is no.' } },
-  { name: 'Kingdom of Norvald', short: 'Norvald', leader: 'King Hrolf Stenmark', banner: '#4d6b4a', aggr: 0.35, trade: 0.5, honor: 0.8,
-    voice: 'a gruff, wary old northern king of few words who wants to be left alone, distrusts fancy talk, but is fiercely loyal to proven friends',
+      arms: '{enemy} has made war on {short}. You are oath-bound to stand with us. Will you keep your word?',
+      declare: 'The Conclave has spoken. Your rule offends {faith}. {short} marches against you.',
+      yes: 'Then it is sworn before {faith}, and {short} will hold to it.', no: 'Prayer does not counsel it. My answer is no.' } },
+  { arch: 'northern', aggr: 0.35, trade: 0.5, honor: 0.8, realm: ['Kingdom of {X}', 'Realm of {X}'], title: ['King', 'Queen'],
+    syl: [['Nor', 'Grim', 'Hald', 'Skal', 'Frey', 'Ulf', 'Thor', 'Ves', 'Ragn', 'Jorm'], ['vald', 'heim', 'mark', 'gard', 'stad', 'by', 'holm']],
+    first: [['Hrolf', 'Gunnar', 'Bjorn', 'Eirik', 'Halvard', 'Sigurd'], ['Astrid', 'Sigrid', 'Ragnhild', 'Ingrid', 'Thora', 'Gudrun']], last: ['Stenmark', 'Ironhand', 'Hardrada', 'Frostbeard', 'Oakenshield', 'Grimsson'],
+    voice: 'a gruff, wary old northern monarch of few words who wants to be left alone, distrusts fancy talk, but is fiercely loyal to proven friends',
     lines: {
       war: 'You\'ve got nerve, coming here with my people\'s blood on your boots.',
       cold: 'Hmph. State your business and mind your manners.',
-      neutral: 'Norvald keeps to itself. What do you want?',
+      neutral: '{short} keeps to itself. What do you want?',
       warm: 'Well met, friend. There\'s a fire and a horn of mead for you.',
       trade_deal: 'Winter\'s long and my folk need grain. You need timber and iron. A fair trade, season on season. Aye?',
       military_pact: 'I don\'t make friends easy. But I\'d stand shield to shield with you, if you\'d do the same.',
       peace: 'This war gains neither of us a thing. Let\'s end it and go home.',
       tribute: 'My jarls grumble about your border. {amount} in coin would quiet them.',
       arms: '{enemy} has crossed my border with steel. You gave your word. Are you with me?',
-      declare: 'I warned you. Norvald has had enough. It\'s war.',
+      declare: 'I warned you. {short} has had enough. It\'s war.',
       yes: 'Aye. Done. My word on it.', no: 'No. And don\'t ask twice today.' } },
-  { name: 'Zhaleh Empire', short: 'Zhaleh', leader: 'Empress Roxane Daryavash', banner: '#a3562f', aggr: 0.65, trade: 0.6, honor: 0.2,
-    voice: 'a charming, calculating empress who flatters, hints and schemes, always smiling while she counts your weaknesses',
+  { arch: 'imperial', aggr: 0.65, trade: 0.6, honor: 0.2, realm: ['{X} Empire', 'Empire of {X}'], title: ['Emperor', 'Empress'],
+    syl: [['Zha', 'Dar', 'Kesh', 'Ira', 'Sha', 'Par', 'Ash', 'Mah', 'Tir'], ['leh', 'avan', 'izad', 'meh', 'ana', 'ristan', 'esh']],
+    first: [['Darius', 'Khosrow', 'Ardashir', 'Shapur', 'Bahram', 'Cyrus'], ['Roxane', 'Atossa', 'Parisa', 'Shirin', 'Azadeh', 'Mitra']], last: ['Daryavash', 'Sassanar', 'Farrokhzad', 'Mehrdad', 'Varzan'],
+    voice: 'a charming, calculating ruler of an old empire who flatters, hints and schemes, always smiling while counting your weaknesses',
     lines: {
       war: 'How delicious. The mouse comes to visit the cat. Do go on.',
       cold: 'You\'ve been a disappointment so far, darling. Surprise me.',
@@ -427,38 +462,76 @@ const BOTS = [
       military_pact: 'Together we could carve this world like a ripe melon. An alliance, you and I?',
       peace: 'This little quarrel has grown tedious. Shall we kiss and make up?',
       tribute: 'A small gift of {amount} in coin would remind my generals how fond I am of you.',
-      arms: '{enemy} has insulted the Empire with war. You promised to protect me. You wouldn\'t break a lady\'s heart?',
+      arms: '{enemy} has insulted the Empire with war. You promised to protect me. You wouldn\'t break my heart, would you?',
       declare: 'Nothing personal, darling. You simply have things I want. The Empire is at war with you.',
       yes: 'Wonderful. I knew you were clever.', no: 'Mm, no. Not today, darling. Perhaps if you were more... generous.' } },
-  { name: 'Corsair Havens of Skarn', short: 'Skarn', leader: 'Sea-King Jorund Blacktide', banner: '#27365e', aggr: 0.75, trade: 0.55, honor: 0.2,
-    voice: 'a laughing, ruthless pirate-king who treats diplomacy as haggling over plunder, loves a bold gamble and respects no treaty longer than it pays',
+  { arch: 'pirate', aggr: 0.75, trade: 0.55, honor: 0.2, realm: ['Corsair Havens of {X}', 'Free Ports of {X}'], title: ['Sea-King', 'Sea-Queen'],
+    syl: [['Skarn', 'Kraak', 'Morv', 'Reth', 'Gull', 'Brak', 'Sund', 'Wrack'], ['', 'holm', 'wick', 'ey', 'sund', 'ness']],
+    first: [['Jorund', 'Hakon', 'Rurik', 'Eldred', 'Corvin', 'Thane'], ['Ragna', 'Svala', 'Morwen', 'Brenna', 'Kestra', 'Grainne']], last: ['Blacktide', 'Saltbeard', 'Redsail', 'Half-Hand', 'Stormborn', 'the Drowned'],
+    voice: 'a laughing, ruthless pirate lord who treats diplomacy as haggling over plunder, loves a bold gamble and respects no treaty longer than it pays',
     lines: {
       war: 'Ha! Come to parley while my longships circle? Speak, before the tide turns.',
       cold: 'You smell of dry land and dull ledgers. What do you want?',
-      neutral: 'Welcome aboard. Mind the plunder, it bites. What brings a landlubber crown to Skarn?',
+      neutral: 'Welcome aboard. Mind the plunder, it bites. What brings a landlubber crown to {short}?',
       warm: 'My favourite landlubber! Break out the good rum. What mischief shall we make?',
       trade_deal: 'My captains carry goods from every coast, some of it even paid for. Open your harbours to us and we both grow rich.',
       military_pact: 'A fleet and an army together? Nobody could stop us. Swear with me, and we split the world down the middle.',
       peace: 'This war has stopped paying. Let us call it even and drink on it.',
       tribute: 'The sea lanes are dangerous. For {amount} in coin, my captains will see that yours stay safe.',
       arms: '{enemy} has fired on my ships. You swore to sail with me. Hoist your colours!',
-      declare: 'Nothing sharpens a crew like a fat prize, and you look fat. Skarn is at war with you.',
+      declare: 'Nothing sharpens a crew like a fat prize, and you look fat. {short} is at war with you.',
       yes: 'Done! Spit and shake on it.', no: 'Not for that price. Sweeten the pot and ask again.' } },
-  { name: 'Archonate of Ithelmar', short: 'Ithelmar', leader: 'Archon Sevrin Vale', banner: '#a8457a', aggr: 0.25, trade: 0.6, honor: 0.75,
+  { arch: 'scholar', aggr: 0.25, trade: 0.6, honor: 0.75, realm: ['Archonate of {X}', 'Lyceum State of {X}'], title: ['Archon', 'Archon'],
+    syl: [['Ith', 'Ael', 'Cyr', 'Lum', 'Ver', 'Sol', 'Theo', 'Pel'], ['elmar', 'andor', 'ithis', 'essa', 'omer', 'aris']],
+    first: [['Sevrin', 'Aurelian', 'Theron', 'Castor', 'Ptolem', 'Lysias'], ['Sevrine', 'Hypatia', 'Theodora', 'Calliope', 'Damaris', 'Irene']], last: ['Vale', 'Quillon', 'Astrade', 'Merrow', 'Lexander'],
     voice: 'a courteous, aloof scholar-ruler who speaks precisely, cites old histories, prizes knowledge and patience, and finds war vulgar but studies it carefully',
     lines: {
       war: 'History records many wars begun in folly. Have you come to end this one?',
       cold: 'The archives hold little that flatters you. I am listening, nonetheless.',
-      neutral: 'Be welcome in Ithelmar. The libraries are open; the treasury is not. How may I assist?',
-      warm: 'A friend of learning is a friend of Ithelmar. Come, there is a manuscript I have been saving to show you.',
+      neutral: 'Be welcome in {short}. The libraries are open; the treasury is not. How may I assist?',
+      warm: 'A friend of learning is a friend of {short}. Come, there is a manuscript I have been saving to show you.',
       trade_deal: 'Our scribes, glassmakers and physicians have much your people lack. A trade agreement would profit both, by my calculation.',
       military_pact: 'The histories are clear: realms that stand alone fall alone. I propose a pact of mutual defence.',
-      peace: 'This war serves no rational end. Ithelmar proposes peace.',
+      peace: 'This war serves no rational end. {short} proposes peace.',
       tribute: 'Consider it a contribution to the Great Library: {amount} in coin, and relations between us remain cordial.',
-      arms: '{enemy} has attacked Ithelmar. Our pact is explicit on this point. Will you honour it?',
-      declare: 'I have weighed every alternative and found them wanting. Ithelmar declares war upon you.',
+      arms: '{enemy} has attacked {short}. Our pact is explicit on this point. Will you honour it?',
+      declare: 'I have weighed every alternative and found them wanting. {short} declares war upon you.',
       yes: 'Agreed. I shall have it entered in the archive this very hour.', no: 'I must decline. The evidence does not yet support it.' } },
+  { arch: 'chivalrous', aggr: 0.5, trade: 0.45, honor: 0.9, realm: ['Grand Duchy of {X}', 'Duchy of {X}'], title: ['Grand Duke', 'Grand Duchess'],
+    syl: [['Bel', 'Mont', 'Val', 'Ros', 'Cham', 'Lor', 'Bour', 'Aqu'], ['ancourt', 'ival', 'esse', 'oigne', 'ande', 'ais', 'enne']],
+    first: [['Gauvain', 'Tristan', 'Lancelin', 'Perceval', 'Amaury', 'Thibault'], ['Isolde', 'Melisande', 'Aliénor', 'Blanchefleur', 'Enide', 'Clarisse']], last: ['de Montclair', 'de Valcourt', 'du Lys', 'd\'Argent', 'de Rocheval'],
+    voice: 'an earnest, young and chivalrous ruler who lives by a knightly code, loves tournaments and noble deeds, is quick to take offence at dishonour and slow to suspect a trick',
+    lines: {
+      war: 'We meet as foes, but let us at least speak as knights. What would you say?',
+      cold: 'You have not acted with honour, and my court knows it. Still, I will hear you.',
+      neutral: 'Well met! The lists are set for a tournament tomorrow; perhaps you will stay. What brings you to {short}?',
+      warm: 'My friend and true companion! You honour my hall. Ask, and if it is just, it is yours.',
+      trade_deal: 'Let our merchants ride freely under each other\'s banners. A trade agreement, sealed with a handshake between equals?',
+      military_pact: 'I would gladly swear an oath of brotherhood-in-arms with you. Whoever wrongs one of us, wrongs both.',
+      peace: 'This war brings glory to no one. I offer peace, with honour on both sides.',
+      tribute: 'My barons insist on a token of respect: {amount} in coin. I confess I find the custom distasteful, but there it is.',
+      arms: '{enemy} has wronged {short}! You swore an oath beside me. Will you ride?',
+      declare: 'You have wronged my house beyond bearing. I throw down my gauntlet. {short} is at war with you.',
+      yes: 'Then it is sworn, on my honour.', no: 'I cannot, in good conscience. Not yet.' } },
+  { arch: 'tyrant', aggr: 0.7, trade: 0.35, honor: 0.35, realm: ['Dominion of {X}', 'Iron Protectorate of {X}'], title: ['Lord Protector', 'Lady Protector'],
+    syl: [['Mor', 'Drav', 'Karst', 'Vor', 'Gol', 'Strakh', 'Zar', 'Bleak'], ['gath', 'enmoor', 'ova', 'eth', 'grad', 'hold']],
+    first: [['Malachar', 'Vorian', 'Draven', 'Corvus', 'Sorin', 'Gaius'], ['Morgause', 'Vesna', 'Isolde', 'Drusilla', 'Severa', 'Ottilie']], last: ['Grieve', 'Kaldor', 'Vane', 'Ashcroft', 'Stroud'],
+    voice: 'a cold, paranoid old autocrat who trusts no one, assumes every offer hides a knife, speaks in clipped suspicion, and respects only fear and proven loyalty',
+    lines: {
+      war: 'I expected you sooner. Say your piece; my guards are listening.',
+      cold: 'My spies tell me a great deal about you. None of it good. Speak.',
+      neutral: 'Few are admitted to the Iron Hall. You may speak. Briefly.',
+      warm: 'You have proved loyal. That is rare. Sit; the wine is not poisoned. Today.',
+      trade_deal: 'Trade, then. My inspectors will count every cart. A trade agreement, on my terms.',
+      military_pact: 'I do not make friends. But I make use of strong allies. A pact, and woe to whichever of us breaks it.',
+      peace: 'This war has served its purpose. Peace, for now.',
+      tribute: 'Your border wardens grow careless. {amount} in coin persuades me not to notice.',
+      arms: '{enemy} moves against {short}. You swore to stand with me. I will remember your answer.',
+      declare: 'I have known for some time that you were plotting against me. {short} strikes first.',
+      yes: 'So be it. Do not make me regret it.', no: 'No. And I will be watching you.' } },
 ];
+/* Each game's rival courts are named fresh from their kind. */
+const BANNERS = ['#8f2f24', '#2f6f8f', '#7d5fa3', '#4d6b4a', '#a3562f', '#27365e', '#a8457a', '#6b5a1e', '#3a7a6e', '#7a3a52', '#4a4f7a', '#8a6a2a'];
 /* Ingredients for each game's random lore. */
 const FAMED = [['warhorses', 'weapons'], ['iron blades', 'weapons'], ['longbows', 'weapons'], ['oak timber', 'materials'], ['quarried marble', 'materials'], ['copper and tin', 'materials'],
   ['golden wheat', 'food'], ['salt fish', 'food'], ['orchards and cider', 'food'], ['silver mines', 'money'], ['blown glass', 'money'], ['dyed wool', 'money'], ['spice caravans', 'money'], ['amber', 'money']];
@@ -497,7 +570,7 @@ const SPEECH = {
   foreign: ['My people were here before your banners, and we remember it.', 'We keep the old tongue at home, though your clerks do not like it.', 'We did not choose you, but here we both are.'],
   kin: ['We are your own folk, bone and blood.', 'My father marched under your father\'s banner.'],
   trade: { plains: 'The wheat will not wait on me, so I will be quick.', valley: 'The millwheel stands still while I stand here.', coast: 'The boats went out without me this morning for this.', forest: 'I left my axe in a half-felled oak to come.',
-    hills: 'I have come straight up from the pit, dust and all.', mountains: 'It is four days down from the quarry and four back.', steppe: 'My herd is with my brother\'s boy, Heaven help it.', desert: 'The caravan leaves at dusk with or without me.', marsh: 'I poled a full day through the reeds to stand here.' },
+    hills: 'I have come straight up from the pit, dust and all.', mountains: 'It is four days down from the quarry and four back.', steppe: 'My herd is with my brother\'s boy, Heaven help it.', desert: 'The caravan leaves at dusk with or without me.', marsh: 'I poled a full day through the reeds to stand here.', jungle: 'I cut my way out of the green with a machete to get here.' },
   close: [['Do something, or do not be surprised by what follows.', 'Men are already sharpening scythes. Think on that.', 'That is all. I do not expect much.'],
     ['Well? Will anything come of this?', 'We have waited long enough.', 'I would like to carry home something better than words.'],
     ['That is all we ask.', 'What do you say?', 'We would be grateful.'],
@@ -513,7 +586,7 @@ const SPEECH = {
     'The council of {town} argued all night and I lost. So here I am, {s}, to offer you our town freely. Do not make me regret carrying the message.'],
 };
 const CITIZEN_NAMES = ['Edda', 'Brannoc', 'Sorrel', 'Tamsin', 'Garrick', 'Ysolde', 'Perrin', 'Marta', 'Odo', 'Linnet', 'Hesper', 'Corwin', 'Wynn', 'Aldous', 'Bryony', 'Tobin'];
-const CITIZEN_JOBS = { plains: 'a wheat farmer', valley: 'a miller', coast: 'a fisher', forest: 'a woodcutter', hills: 'a miner', mountains: 'a quarryman', steppe: 'a horse herder', desert: 'a caravan guide', marsh: 'a reed cutter' };
+const CITIZEN_JOBS = { plains: 'a wheat farmer', valley: 'a miller', coast: 'a fisher', forest: 'a woodcutter', hills: 'a miner', mountains: 'a quarryman', steppe: 'a horse herder', desert: 'a caravan guide', marsh: 'a reed cutter', jungle: 'a forager' };
 
 /* ---------- Voronoi map with hand-drawn looking borders ---------- */
 function clipCell(sites, i) {
@@ -559,7 +632,8 @@ function noisy(A, B, rand, amp) {
   }
   return pts;
 }
-function makeGeometry(seed) {
+/* The 75-territory world of saves made before version 4. Kept unchanged so those games still load. */
+function makeGeometryV3(seed) {
   const r = mulberry(seed);
   let sites = [], guard = 0;
   while (sites.length < 150 && guard++ < 60000) {
@@ -626,6 +700,151 @@ function makeGeometry(seed) {
   return { ok: true, cells: out };
 }
 
+/* ---------- version 4 worlds: 100 territories on a continent of random shape, with mountain ranges, rivers and lakes ---------- */
+function makeGeometry(seed) {
+  const r = mulberry(seed ^ 0x4d4150);
+  let sites = [], guard = 0;
+  while (sites.length < 235 && guard++ < 90000) {
+    const p = [16 + r() * (W - 32), 16 + r() * (H - 32)];
+    if (sites.every(s => Math.hypot(s[0] - p[0], s[1] - p[1]) > 51)) sites.push(p);
+  }
+  let cells;
+  for (let k = 0; k < 3; k++) {
+    cells = sites.map((_, i) => clipCell(sites, i));
+    if (k < 2) sites = cells.map(c => centroid(c.pts));
+  }
+  const n = sites.length, adj = cells.map(() => new Set());
+  cells.forEach((c, i) => c.lab.forEach((j, k) => {
+    if (j < 0) return;
+    const A = c.pts[k], B = c.pts[(k + 1) % c.pts.length];
+    if (Math.hypot(A[0] - B[0], A[1] - B[1]) > 14) { adj[i].add(j); adj[j].add(i); }
+  }));
+  /* The shape of the land: a few overlapping hills of "landness", grown outward from the highest one. */
+  const blobs = [], nb = 3 + Math.floor(r() * 4);
+  for (let b = 0; b < nb; b++) blobs.push({ x: W * (0.18 + r() * 0.64), y: H * (0.18 + r() * 0.64), s: 150 + r() * 260, w: 0.6 + r() * 0.6 });
+  const stretch = 0.7 + r() * 0.6;
+  const field = p => blobs.reduce((a, b) => a + b.w * Math.exp(-(((p[0] - b.x) * stretch) ** 2 + ((p[1] - b.y) / stretch) ** 2) / (2 * b.s * b.s)), 0);
+  const score = sites.map(p => field(p) + r() * 0.22);
+  const inner = cells.map(c => !c.lab.includes(-1));
+  const land = new Array(n).fill(false);
+  let start = -1; for (let i = 0; i < n; i++) if (inner[i] && (start < 0 || score[i] > score[start])) start = i;
+  land[start] = true; let count = 1;
+  const TARGET = 100;
+  while (count < TARGET) {
+    let best = -1, bs = -1;
+    for (let i = 0; i < n; i++) {
+      if (land[i] || !inner[i]) continue;
+      let touch = 0; adj[i].forEach(j => { if (land[j]) touch++; });
+      if (!touch) continue;
+      const v = score[i] + touch * 0.04 + r() * 0.12;
+      if (v > bs) { bs = v; best = i; }
+    }
+    if (best < 0) return { ok: false };
+    land[best] = true; count++;
+  }
+  const idOf = new Array(n).fill(-1); let id = 0;
+  for (let i = 0; i < n; i++) if (land[i]) idOf[i] = id++;
+
+  /* Borders as lines between corners, so rivers and ridges can run along them. */
+  const vk = p => Math.round(p[0] * 4) + ',' + Math.round(p[1] * 4);
+  const edges = [], vEdges = {}, coastV = new Set();
+  cells.forEach((c, i) => {
+    if (!land[i]) return;
+    c.lab.forEach((j, k) => {
+      const A = c.pts[k], B = c.pts[(k + 1) % c.pts.length];
+      if (j < 0 || !land[j]) { coastV.add(vk(A)); coastV.add(vk(B)); return; }
+      if (i > j || !adj[i].has(j)) return;
+      const e = { i, j, A, B, va: vk(A), vb: vk(B) };
+      edges.push(e); (vEdges[e.va] = vEdges[e.va] || []).push(e); (vEdges[e.vb] = vEdges[e.vb] || []).push(e);
+    });
+  });
+  const other = (e, v) => v === e.va ? e.vb : e.va, pos = (e, v) => v === e.va ? e.A : e.B;
+  const dist = {}, q = [];
+  Object.keys(vEdges).forEach(v => { if (coastV.has(v)) { dist[v] = 0; q.push(v); } });
+  while (q.length) { const v = q.shift(); vEdges[v].forEach(e => { const u = other(e, v); if (!(u in dist)) { dist[u] = dist[v] + 1; q.push(u); } }); }
+  const used = new Set(), ekey = e => e.i + '_' + e.j;
+  const rivers = [], ranges = [], wallSet = new Set(), riverSet = new Set();
+  /* Rivers run downhill from the heart of the land to the sea. */
+  const nRiv = 2 + (r() < 0.6 ? 1 : 0) + (r() < 0.3 ? 1 : 0);
+  for (let k = 0; k < nRiv; k++) {
+    const far = Object.keys(dist).filter(v => dist[v] >= 3 && vEdges[v].every(e => !used.has(ekey(e))));
+    if (!far.length) break;
+    far.sort((a, b) => dist[b] - dist[a]);
+    let v = far[Math.floor(r() * Math.min(far.length, 12))];
+    const path = [];
+    while (dist[v] > 0) {
+      const opts = vEdges[v].filter(e => dist[other(e, v)] < dist[v] && !used.has(ekey(e)));
+      if (!opts.length) break;
+      const e = opts[Math.floor(r() * opts.length)];
+      path.push({ e, from: v }); used.add(ekey(e)); v = other(e, v);
+    }
+    if (path.length >= 2) { rivers.push(path); path.forEach(x => riverSet.add(ekey(x.e))); }
+    else path.forEach(x => used.delete(ekey(x.e)));
+  }
+  /* Mountain ranges: chains of borders that no army can cross. A link that would cut the land in two is left open as a pass. */
+  const nbrs = i => [...adj[i]].filter(j => land[j] && !wallSet.has(i < j ? i + '_' + j : j + '_' + i));
+  const linked = () => { const seen = new Set([start]), st = [start]; while (st.length) { const a = st.pop(); nbrs(a).forEach(b => { if (!seen.has(b)) { seen.add(b); st.push(b); } }); } return seen.size === TARGET; };
+  const nRange = 2 + (r() < 0.6 ? 1 : 0);
+  for (let k = 0; k < nRange; k++) {
+    const mid = Object.keys(dist).filter(v => dist[v] >= 2 && vEdges[v].some(e => !used.has(ekey(e))));
+    if (!mid.length) break;
+    let v = mid[Math.floor(r() * mid.length)], dir = null;
+    const want = 4 + Math.floor(r() * 4), line = [];
+    for (let step = 0; step < want; step++) {
+      const opts = vEdges[v].filter(e => !used.has(ekey(e)));
+      if (!opts.length) break;
+      const P0 = pos(opts[0], v);
+      opts.sort((a, b) => {
+        const da = pos(a, other(a, v)), db = pos(b, other(b, v));
+        const sa = dir ? (da[0] - P0[0]) * dir[0] + (da[1] - P0[1]) * dir[1] : 0, sb = dir ? (db[0] - P0[0]) * dir[0] + (db[1] - P0[1]) * dir[1] : 0;
+        return sb - sa + (r() - 0.5) * 30;
+      });
+      const e = opts[0], to = pos(e, other(e, v)), len = Math.hypot(to[0] - P0[0], to[1] - P0[1]) || 1;
+      dir = [(to[0] - P0[0]) / len, (to[1] - P0[1]) / len];
+      used.add(ekey(e)); wallSet.add(ekey(e));
+      if (!linked()) { wallSet.delete(ekey(e)); line.push({ e, from: v, pass: true }); }
+      else line.push({ e, from: v });
+      v = other(e, v);
+    }
+    if (line.some(x => !x.pass)) ranges.push(line);
+  }
+
+  const memo = {};
+  const edgeLine = (lo, hi) => {
+    const key = lo + '_' + hi;
+    if (memo[key]) return memo[key];
+    const c = cells[lo], k = c.lab.indexOf(hi);
+    const A = c.pts[k], B = c.pts[(k + 1) % c.pts.length];
+    const rr = mulberry(seed * 31 + lo * 977 + hi * 131);
+    return (memo[key] = noisy(A, B, rr, land[lo] !== land[hi] ? 0.2 : 0.12));
+  };
+  /* A border line oriented to start at corner v. */
+  const along = (e, v) => { const L = edgeLine(e.i, e.j); return Math.hypot(L[0][0] - pos(e, v)[0], L[0][1] - pos(e, v)[1]) < 1 ? L : L.slice().reverse(); };
+  const chain = path => { let pts = []; path.forEach(x => { const L = along(x.e, x.from); pts = pts.concat(pts.length ? L.slice(1) : L); }); return pts.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]); };
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    if (!land[i]) continue;
+    const c = cells[i]; let poly = [];
+    c.lab.forEach((j, k) => {
+      let line;
+      if (j < 0) line = [c.pts[k], c.pts[(k + 1) % c.pts.length]];
+      else if (i < j) line = edgeLine(i, j);
+      else { if (cells[j].lab.indexOf(i) < 0) line = [c.pts[k], c.pts[(k + 1) % c.pts.length]]; else line = edgeLine(j, i).slice().reverse(); }
+      poly = poly.concat(line.slice(0, -1));
+    });
+    const key = j => (i < j ? i + '_' + j : j + '_' + i);
+    out.push({
+      c: centroid(c.pts), poly: poly.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]),
+      nb: [...adj[i]].filter(j => land[j] && !wallSet.has(key(j))).map(j => idOf[j]).sort((a, b) => a - b),
+      coastal: c.lab.some(j => j < 0 || !land[j]),
+      ridge: [...adj[i]].some(j => land[j] && wallSet.has(key(j))),
+      river: [...adj[i]].some(j => land[j] && riverSet.has(key(j))),
+    });
+  }
+  const pairs = set => [...set].map(k => k.split('_').map(x => idOf[+x])).map(p => p[0] < p[1] ? p[0] + '_' + p[1] : p[1] + '_' + p[0]);
+  return { ok: true, v: 4, cells: out, rivers: rivers.map(chain), ranges: ranges.map(rg => ({ line: chain(rg), pass: rg.map(x => !!x.pass) , segs: rg.map(x => ({ pass: !!x.pass, pts: along(x.e, x.from).map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]) })) })), riverPairs: pairs(riverSet), wallPairs: pairs(wallSet) };
+}
+
 /* ===== Crown & Conquest — rules: state, economy, armies, battles, diplomacy ===== */
 let S = null, GEO = null;
 const COST = { sabotage: 35, recruitW: 5, recruitM: 4, scoutT: 8, scoutC: 20, explore: 10, spy: 25, capMoney: 60, capMat: 20 };
@@ -653,12 +872,17 @@ const power = ci => S.terr.reduce((s, t) => { const f = force(t, ci); return s +
 /* Allied soldiers may cross and stand in each other's land only while both realms are at war with a common enemy. */
 function canHost(t, ci) { return ci >= 0 && t.owner >= 0 && t.owner !== ci && S.civs[t.owner].alive && S.civs[ci].alive && dip(t.owner, ci).pact && enemiesOf(ci).some(e => dip(t.owner, e).war); }
 const passable = (t, ci) => t.owner === ci || canHost(t, ci);
+/* Rivers between two territories make an attack across them harder. */
+const RIVER_DEF = 1.25;
+const riverBetween = (a, b) => !!(GEO && GEO.riverSet && GEO.riverSet.has(a < b ? a + '_' + b : b + '_' + a));
 const bump = (t, d) => { t.opinion = clamp(t.opinion + d, 0, 100); };
 const armyTotal = ci => S.terr.reduce((s, t) => { const f = force(t, ci); return s + (f ? f.n : 0); }, 0);
 const alive = () => S.civs.filter(c => c.alive);
 const enemiesOf = ci => alive().filter(c => c.id !== ci && dip(ci, c.id).war).map(c => c.id);
 const alliesOf = ci => alive().filter(c => c.id !== ci && dip(ci, c.id).pact).map(c => c.id);
 const bordering = (a, b) => S.terr.some(t => t.owner === a && t.nb.some(n => S.terr[n].owner === b));
+/* A rival court's stock phrases, with its own name and faith filled in. */
+function botLines(c) { const L = BOTS[c.bot].lines, o = {}; for (const k in L) o[k] = L[k].replace(/\{short\}/g, c.short).replace(/\{faith\}/g, c.lore ? c.lore.faith : 'the gods'); return o; }
 const civName = ci => ci < 0 ? 'the free folk' : S.civs[ci].short;
 const holder = t => t.owner >= 0 ? S.civs[t.owner].short : t.rebelOf != null ? 'rebels' : 'the free folk';
 const seasonName = () => ['Spring', 'Summer', 'Autumn', 'Winter'][(S.turn - 1) % 4] + ', year ' + (1 + Math.floor((S.turn - 1) / 4));
@@ -687,6 +911,7 @@ function newGame(opts) {
   let seed = opts.seed || (Math.floor(Math.random() * 1e9) + 1), tries = 0;
   for (;;) {
     GEO = makeGeometry(seed);
+    if (GEO.ok) prepGeo();
     if (GEO.ok && buildState(seed, opts)) break;
     seed++; if (++tries > 80) throw new Error('world generation failed');
   }
@@ -695,17 +920,19 @@ function newGame(opts) {
 function buildState(seed, opts) {
   const r = mulberry(seed ^ 0x51ed27);
   const used = {};
-  S = { v: 3, seed, rs: seed * 7 + 13 | 0, turn: 1, terr: [], civs: [], rel: {}, dip: {}, market: Object.assign({}, BASE_PRICE),
+  S = { v: 3, geo: 4, seed, rs: seed * 7 + 13 | 0, turn: 1, terr: [], civs: [], rel: {}, dip: {}, market: Object.assign({}, BASE_PRICE),
     log: [], queue: [], intel: [], over: null, improv: 0, ties: [], diff: DIFF[opts.diff] ? opts.diff : 'knight' };
   GEO.cells.forEach((c, id) => {
     const lat = c.c[1] / H, x = r();
     let ter;
-    if (c.coastal && x < 0.42) ter = x < 0.07 ? 'marsh' : 'coast';
+    if (c.ridge && x < 0.55) ter = x < 0.38 ? 'mountains' : 'hills';
+    else if (c.river && x < 0.75) ter = x < 0.5 ? 'valley' : x < 0.6 ? 'marsh' : 'plains';
+    else if (c.coastal && x < 0.55) ter = x < 0.42 ? 'coast' : x < 0.48 ? 'marsh' : lat > 0.62 ? 'jungle' : 'forest';
     else {
       const y = r();
       if (lat < 0.33) ter = y < 0.35 ? 'forest' : y < 0.6 ? 'mountains' : y < 0.8 ? 'hills' : 'steppe';
-      else if (lat < 0.66) ter = y < 0.3 ? 'plains' : y < 0.5 ? 'valley' : y < 0.7 ? 'forest' : y < 0.9 ? 'hills' : 'marsh';
-      else ter = y < 0.3 ? 'desert' : y < 0.55 ? 'steppe' : y < 0.8 ? 'plains' : y < 0.9 ? 'hills' : 'valley';
+      else if (lat < 0.66) ter = y < 0.28 ? 'plains' : y < 0.42 ? 'valley' : y < 0.62 ? 'forest' : y < 0.78 ? 'hills' : y < 0.88 ? 'steppe' : 'marsh';
+      else ter = y < 0.26 ? 'desert' : y < 0.44 ? 'steppe' : y < 0.64 ? 'jungle' : y < 0.82 ? 'plains' : y < 0.9 ? 'hills' : 'valley';
     }
     S.terr.push({ id, terrain: ter, nb: c.nb.slice(), coastal: c.coastal, owner: -1, pop: 0, cult: { free: 1 }, opinion: 60,
       army: { n: 0, q: 0.9, b: 0, fresh: 0 }, seen: false, intel: null, since: 0, drafted: 0, unrest: 0 });
@@ -715,13 +942,13 @@ function buildState(seed, opts) {
   const distFrom = s => { const d = new Array(L).fill(99); d[s] = 0; const q = [s]; while (q.length) { const a = q.shift(); S.terr[a].nb.forEach(b => { if (d[b] > d[a] + 1) { d[b] = d[a] + 1; q.push(b); } }); } return d; };
   const D = S.terr.map(t => distFrom(t.id));
   const caps = [Math.floor(r() * L)];
-  const NC = 7;   // you and six of the seven rival courts, a different six each game
+  const NC = 10;   // you and the nine rival courts, freshly named each game
   while (caps.length < NC) {
     let best = -1, bd = -1;
     for (let i = 0; i < L; i++) { if (caps.includes(i)) continue; const m = Math.min(...caps.map(c => D[c][i])) + r() * 0.5; if (m > bd) { bd = m; best = i; } }
     caps.push(best);
   }
-  if (Math.min(...caps.flatMap((a, i) => caps.slice(i + 1).map(b => D[a][b]))) < 4) return false;
+  if (Math.min(...caps.flatMap((a, i) => caps.slice(i + 1).map(b => D[a][b]))) < 3) return false;
   // shuffle so the player is not always the first-picked site
   for (let i = caps.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [caps[i], caps[j]] = [caps[j], caps[i]]; }
   const realm = (opts.realm || 'Aldermere').trim().slice(0, 24) || 'Aldermere';
@@ -730,9 +957,18 @@ function buildState(seed, opts) {
   const darker = '#' + [1, 3, 5].map(i => Math.round(parseInt(color.slice(i, i + 2), 16) * 0.72).toString(16).padStart(2, '0')).join('');
   const defs = [{ name: 'Kingdom of ' + realm, short: realm, leader: ruler, banner: darker, color, aggr: 0.5, trade: 0.5, honor: 0.5 }];
   const order = BOTS.map((_, i) => i); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
-  order.slice(0, NC - 1).sort((a, b) => a - b).forEach(i => defs.push(Object.assign({ bot: i }, BOTS[i])));
+  const banners = BANNERS.slice(); for (let i = banners.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [banners[i], banners[j]] = [banners[j], banners[i]]; }
+  const taken = new Set([realm.toLowerCase()]);
+  order.slice(0, NC - 1).forEach((i, k) => {
+    const B = BOTS[i], g = r() < 0.5 ? 1 : 0, pk = a => a[Math.floor(r() * a.length)];
+    let X = ''; for (let t = 0; t < 30 && (!X || taken.has(X.toLowerCase())); t++) X = pk(B.syl[0]) + pk(B.syl[1]);
+    taken.add(X.toLowerCase());
+    const last = pk(B.last), first = pk(B.first[g]);
+    defs.push({ bot: i, gender: g ? 'f' : 'm', face: Math.floor(r() * 1e9), short: X, name: pk(B.realm).replace('{X}', X), leader: (B.title[g] + ' ' + first + (last ? ' ' + last : '')).trim(),
+      banner: banners[k], aggr: B.aggr, trade: B.trade, honor: B.honor });
+  });
   defs.forEach((d, id) => {
-    S.civs.push({ id, bot: d.bot == null ? -1 : d.bot, color: d.color || null, name: d.name, short: d.short, leader: d.leader, banner: d.banner, aggr: d.aggr, trade: d.trade, honor: d.honor,
+    S.civs.push({ id, bot: d.bot == null ? -1 : d.bot, gender: d.gender || null, face: d.face || 0, color: d.color || null, name: d.name, short: d.short, leader: d.leader, banner: d.banner, aggr: d.aggr, trade: d.trade, honor: d.honor,
       alive: true, met: id === P, res: { money: 120, food: 100, materials: 80, weapons: 40 }, tax: 20,
       lv: { agriculture: 0, education: 0, production: 0, military: 0 }, capital: caps[id], capTurn: -9, taxTurn: 0,
       plan: null, cool: {}, gifted: 0, charm: 0, swapped: 0, grudge: -99 });
@@ -744,7 +980,7 @@ function buildState(seed, opts) {
   // each realm claims two neighbouring territories
   for (let round = 0; round < 3; round++) for (let id = 0; id < NC; id++) {
     const opts2 = [];
-    owned(id).forEach(t => t.nb.forEach(n => { if (S.terr[n].owner < 0 && !opts2.includes(n)) opts2.push(n); }));
+    owned(id).forEach(t => t.nb.forEach(n => { if (S.terr[n].owner < 0 && !opts2.includes(n) && !S.terr[n].nb.some(m => S.terr[m].owner >= 0 && S.terr[m].owner !== id)) opts2.push(n); }));
     if (!opts2.length) return false;
     opts2.sort((a, b) => D[caps[id]][a] - D[caps[id]][b] || TERRAINS[S.terr[b].terrain].food - TERRAINS[S.terr[a].terrain].food);
     S.terr[opts2[0]].owner = id;
@@ -755,8 +991,8 @@ function buildState(seed, opts) {
     const isCap = t.owner >= 0 && S.civs[t.owner].capital === t.id;
     if (isCap) t.terrain = t.coastal ? 'coast' : (r() < 0.5 ? 'plains' : 'valley');
     const T = TERRAINS[t.terrain];
-    let list = NAMES[t.terrain].filter(nm => !used[nm]);
-    if (!list.length) list = Object.values(NAMES).flat().filter(nm => !used[nm]);
+    let list = NAMES[t.terrain].filter(nm => !used[nm] && !taken.has(nm.toLowerCase()));
+    if (!list.length) list = Object.values(NAMES).flat().filter(nm => !used[nm] && !taken.has(nm.toLowerCase()));
     t.name = list[Math.floor(r() * list.length)]; used[t.name] = 1;
     t.pop = Math.round((T.pop[0] + r() * (T.pop[1] - T.pop[0])) * 1000 * (isCap ? 1.25 : 1) / 100) * 100;
     if (t.owner >= 0) {
@@ -780,7 +1016,7 @@ function makeLore(r) {
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const famed = shuffle(FAMED), origins = shuffle(ORIGINS), feuds = shuffle(FEUDS), bonds = shuffle(BONDS);
   S.civs.forEach((c, i) => {
-    c.lore = { famed: famed[i][0], res: famed[i][1], faith: c.short === 'Aurun' ? 'the Undying Flame' : FAITHS[Math.floor(r() * FAITHS.length)], origin: origins[i] };
+    c.lore = { famed: famed[i][0], res: famed[i][1], faith: FAITHS[Math.floor(r() * FAITHS.length)], origin: origins[i] };
     if (i > 0) { c.aggr = clamp(c.aggr + (r() - 0.5) * 0.24, 0.1, 0.95); c.trade = clamp(c.trade + (r() - 0.5) * 0.24, 0.1, 0.98); }
   });
   const used = {}, free = (a, b) => !used[dkey(a, b)];
@@ -800,7 +1036,7 @@ function makeLore(r) {
   for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) {
     const A_ = S.civs[a], B_ = S.civs[b];
     if (A_.lore.faith === B_.lore.faith) addRel(a, b, 10);
-    else if (A_.short === 'Aurun' || B_.short === 'Aurun') addRel(a, b, -6);
+    else if (BOTS[A_.bot] && BOTS[A_.bot].arch === 'priest' || BOTS[B_.bot] && BOTS[B_.bot].arch === 'priest') addRel(a, b, -6);
   }
 }
 function temper(c) {
@@ -854,8 +1090,8 @@ const STATUS_LABEL = { yours: 'Yours', ally: 'Allied', friend: 'Friendly', neutr
 /* Happy people work harder: output runs from x0.6 at opinion 0, through x1.0 at 50, to x1.4 at 100. */
 const moodMult = t => 0.6 + 0.8 * t.opinion / 100;
 /* How many recruits a territory can supply in one season. */
-const RECRUIT_T = { plains: 1, valley: 0.95, coast: 0.9, forest: 1, hills: 1.1, mountains: 1.15, steppe: 1.3, desert: 0.85, marsh: 0.85 };
-const RECRUIT_WHY = { plains: 'farm folk', valley: 'millers and boatmen, slow to leave home', coast: 'fishers who would rather sail than march', forest: 'woodsmen', hills: 'hardy miners', mountains: 'tough mountain folk', steppe: 'born horsemen', desert: 'few and scattered', marsh: 'few and sickly' };
+const RECRUIT_T = { plains: 1, valley: 0.95, coast: 0.9, forest: 1, hills: 1.1, mountains: 1.15, steppe: 1.3, desert: 0.85, marsh: 0.85, jungle: 0.9 };
+const RECRUIT_WHY = { plains: 'farm folk', valley: 'millers and boatmen, slow to leave home', coast: 'fishers who would rather sail than march', forest: 'woodsmen', hills: 'hardy miners', mountains: 'tough mountain folk', steppe: 'born horsemen', desert: 'few and scattered', marsh: 'few and sickly', jungle: 'scattered forest villages' };
 function recruitInfo(t) {
   const terr = RECRUIT_T[t.terrain] || 1, mood = clamp(0.35 + t.opinion / 80, 0.35, 1.5), kin = 0.55 + 0.45 * ((t.owner >= 0 && t.cult[t.owner]) || 0);
   const total = Math.floor(t.pop * 0.07 * terr * mood * kin / 10) * 10;
@@ -1076,7 +1312,7 @@ const A = {
 };
 
 /* ---------- battles ---------- */
-function defenceOf(t, armyN, armyQ, attacker) {
+function defenceOf(t, armyN, armyQ, attacker, from) {
   const T = TERRAINS[t.terrain];
   const militia = t.owner >= 0 ? Math.round(t.pop * 0.012 * (t.opinion / 100)) : 0;
   const bunRaw = t.army.b === 2 ? 1.6 : (t.army.b === 1 || t.army.b === 3) ? 1.2 : 1;
@@ -1084,12 +1320,13 @@ function defenceOf(t, armyN, armyQ, attacker) {
   const helpers = attacker == null ? [] : (t.guests || []).filter(g => g.n > 0 && attacker >= 0 && dip(g.c, attacker).war);
   const gStr = helpers.reduce((s, g) => s + g.n * g.q, 0);
   const capB = t.owner >= 0 && S.civs[t.owner].capital === t.id ? 1.15 : 1;
-  return { militia, bun, bunRaw, sieged, helpers, gStr, capB, ter: T.def, strength: ((armyN == null ? t.army.n : armyN) * (armyQ == null ? t.army.q : armyQ) + gStr + militia) * T.def * bun * capB };
+  const riv = from != null && riverBetween(from, t.id) ? RIVER_DEF : 1;
+  return { militia, bun, bunRaw, sieged, helpers, gStr, capB, riv, ter: T.def, strength: ((armyN == null ? t.army.n : armyN) * (armyQ == null ? t.army.q : armyQ) + gStr + militia) * T.def * bun * capB * riv };
 }
 function odds(sa, sd) { if (sd <= 0) return 1; const s = sa / (sa + sd); return clamp(s * s / (s * s + (1 - s) * (1 - s)), 0.06, 0.94); }
 function battle(ci, from, to, n) {
   const a = S.terr[from], d = S.terr[to], fa = force(a, ci), defOwner = d.owner, qa = fa.q, dq = d.army.q, defWho = holder(d);
-  const def = defenceOf(d, null, null, ci), sa = n * qa, sd = def.strength, p = odds(sa, sd), helpers = def.helpers;
+  const def = defenceOf(d, null, null, ci, from), sa = n * qa, sd = def.strength, p = odds(sa, sd), helpers = def.helpers;
   const armyN = d.army.n, defN = armyN + helpers.reduce((s, g) => s + g.n, 0);
   const gStart = helpers.map(g => ({ c: g.c, n: g.n }));
   fa.n -= n;
@@ -1117,7 +1354,7 @@ function battle(ci, from, to, n) {
   if (fa.sg && (win || fa.n < 50)) delete fa.sg;
   const att = ci === P ? 'your' : S.civs[ci].short + '\'s', defName = defOwner === P ? 'your' : defOwner < 0 ? (d.rebelOf != null ? 'the rebels\'' : 'the free militia\'s') : S.civs[defOwner].short + '\'s';
   const Att = att.charAt(0).toUpperCase() + att.slice(1);
-  const extras = [def.sieged ? 'bunkers weakened by siege' : def.bun === 1.6 ? 'bunkered' : def.bun > 1 ? 'half dug-in' : '', def.ter > 1 ? TERRAINS[d.terrain].label.toLowerCase() : '', def.capB > 1 ? 'capital walls' : '', def.militia ? `${fmt(def.militia)} local militia` : ''].filter(Boolean).join(', ');
+  const extras = [def.riv > 1 ? 'across a river' : '', def.sieged ? 'bunkers weakened by siege' : def.bun === 1.6 ? 'bunkered' : def.bun > 1 ? 'half dug-in' : '', def.ter > 1 ? TERRAINS[d.terrain].label.toLowerCase() : '', def.capB > 1 ? 'capital walls' : '', def.militia ? `${fmt(def.militia)} local militia` : ''].filter(Boolean).join(', ');
   let text;
   if (sd <= 0) text = `${Att} ${fmt(n)} soldiers march into undefended ${d.name} and raise their banner.`;
   else text = `Battle of ${d.name}: ${att} ${fmt(n)} ${qualityLabel(qa)} soldiers (level ${levelOf(qa)}) from ${a.name}${a.owner !== ci ? ' (allied land)' : ''} assault ${defName} ${fmt(defN)} ${qualityLabel(dq)} defenders (level ${levelOf(dq)})${gStart.length ? ', helped by ' + gStart.map(g => fmt(g.n) + ' of ' + (g.c === P ? 'your' : S.civs[g.c].short + '\'s') + ' soldiers').join(' and ') : ''}${extras ? ' (' + extras + ')' : ''}. Odds of success were ${Math.round(p * 100)}%. ` +
@@ -1166,7 +1403,7 @@ function folkReact(t) {
   });
 }
 function raid(a, d, n) {
-  const prev = d.owner, def = defenceOf(d), sa = n * a.army.q, p = odds(sa, def.strength), defN = d.army.n, win = rnd() < p;
+  const prev = d.owner, def = defenceOf(d, null, null, -1, a.id), sa = n * a.army.q, p = odds(sa, def.strength), defN = d.army.n, win = rnd() < p;
   const ratio = clamp(0.4 + (win ? def.strength / sa : sa / Math.max(1, def.strength)), 0.4, 1.3), wl = (0.06 + rnd() * 0.16) * ratio, ll = 0.35 + rnd() * 0.3;
   const aLoss = Math.round(n * (win ? wl : ll)), dLoss = Math.round(defN * (win ? ll : wl)), aLeft = n - aLoss, dLeft = Math.max(0, defN - dLoss);
   a.army.n -= n;
@@ -1304,7 +1541,7 @@ function gift(ci, res, n) {
 }
 
 /* ---------- diplomats to the free folk ---------- */
-const FOLK_WANT = { plains: 'weapons', valley: 'materials', coast: 'materials', forest: 'food', hills: 'food', mountains: 'food', steppe: 'materials', desert: 'food', marsh: 'weapons' };
+const FOLK_WANT = { plains: 'weapons', valley: 'materials', coast: 'materials', forest: 'food', hills: 'food', mountains: 'food', steppe: 'materials', desert: 'food', marsh: 'weapons', jungle: 'weapons' };
 const FOLK_NEVER = ['Their elders swore on the graves of their founders never to bend the knee to any crown', 'Their priests teach that a people who accept a king are cursed for seven generations',
   'A king drove them from their old homes long ago, and they have sworn it will not happen twice', 'Their council laughed your diplomats out of the hall and said they would sooner burn their own roofs than fly a foreign banner'];
 function joinKingdom(t) {
@@ -1541,7 +1778,7 @@ function botTargets(ci) {
       const other = !guest && a.nb.some(m => m !== n && S.terr[m].owner >= 0 && S.terr[m].owner !== ci && dip(ci, S.terr[m].owner).war && S.terr[m].army.n > 0);
       const keep = guest ? 0 : Math.max(c.capital === a.id ? 200 : 0, Math.round(f.n * (other ? 0.35 : 0.1)));
       const send = Math.max(0, Math.min(can, f.n - keep));
-      const def = defenceOf(d, null, null, ci), sd = def.strength * (0.9 + rnd() * 0.2);
+      const def = defenceOf(d, null, null, ci, a.id), sd = def.strength * (0.9 + rnd() * 0.2);
       const sdSiege = def.bunRaw > 1 && !def.sieged ? sd / def.bun * (1 + (def.bunRaw - 1) * 0.4) : sd, T = TERRAINS[d.terrain];
       const val = (d.owner >= 0 ? 1.3 : 1) * (d.owner >= 0 && S.civs[d.owner].capital === d.id ? 1.4 : 1) * (0.6 + (T.food + T.materials) / 40);
       out.push({ from: a.id, to: n, send, p: send >= 100 ? odds(send * f.q, sd) : 0, pSiege: send >= 100 ? odds(send * f.q, sdSiege) : 0, siegeable: def.bunRaw > 1 && !def.sieged && !f.sg, val, potential: odds(Math.max(0, f.n - keep) * f.q, sd) });
@@ -1893,7 +2130,7 @@ function pickConcern(t) {
 function sceneOpen(seed) {
   const me = S.civs[P];
   if (seed.kind === 'leader') {
-    const c = S.civs[seed.civ], r = rel(P, c.id), d = dip(P, c.id), L = BOTS[c.bot].lines, pend = seed.pending || null;
+    const c = S.civs[seed.civ], r = rel(P, c.id), d = dip(P, c.id), L = botLines(c), pend = seed.pending || null;
     let opening;
     if (seed.opener === 'declare') opening = L.declare;
     else if (pend) opening = L[pend.type].replace('{amount}', pend.amount).replace('{enemy}', pend.against != null ? S.civs[pend.against].short : '');
@@ -1989,7 +2226,7 @@ function counsel() {
 function estimate(from, to) {
   const a = S.terr[from], d = S.terr[to], f = force(a, P); if (!f) return null; const can = f.n - f.fresh;
   if (!d.intel || can < 50) return null;
-  return odds(can * f.q, defenceOf(d, d.intel.n, 1).strength);
+  return odds(can * f.q, defenceOf(d, d.intel.n, 1, P, from).strength);
 }
 function warCounsel() {
   const out = [], mine = owned(P), wars = enemiesOf(P), me = S.civs[P];
@@ -2106,8 +2343,8 @@ function commanderTopic(k) {
     if (!out.length) return [wars.length ? 'None of our armies touch the enemy. March through our lands, or an ally\'s, to reach them.' : 'We are at peace, and no free folk border us. There is nothing to attack without declaring war.'];
     return out.slice(0, 4).map(({ d, src, f }) => {
       if (!d.intel) return `${d.name} (${holder(d)}): we have no count of its garrison. Send scouts first.`;
-      const sd = defenceOf(d, d.intel.n, 1).strength, need = Math.ceil(1.53 * sd / f.q / 10) * 10, can = f.n - f.fresh;
-      return `${d.name} (${holder(d)}, about ${fmt(d.intel.n)} defenders${d.intel.b === 2 ? ', bunkered' : ''}): for seven chances in ten we need about ${fmt(need)} soldiers from ${src.name}; ${fmt(can)} are free to march there, which gives ${Math.round(odds(can * f.q, sd) * 100)}%.${d.intel.b === 2 ? ' Besiege it first to blunt those bunkers.' : ''}${S.turn - d.intel.turn > 2 ? ' Our count is old.' : ''}`;
+      const sd = defenceOf(d, d.intel.n, 1, P, src.id).strength, need = Math.ceil(1.53 * sd / f.q / 10) * 10, can = f.n - f.fresh;
+      return `${d.name} (${holder(d)}, about ${fmt(d.intel.n)} defenders${d.intel.b === 2 ? ', bunkered' : ''}): for seven chances in ten we need about ${fmt(need)} soldiers from ${src.name}; ${fmt(can)} are free to march there, which gives ${Math.round(odds(can * f.q, sd) * 100)}%.${riverBetween(src.id, d.id) ? ' We would be attacking across a river.' : ''}${d.intel.b === 2 ? ' Besiege it first to blunt those bunkers.' : ''}${S.turn - d.intel.turn > 2 ? ' Our count is old.' : ''}`;
     });
   }
   if (k === 'battles') {
@@ -2460,10 +2697,12 @@ function citizenChoice(scene, choice) {
   return { ok: true, msg: `You send the petitioner away. ${t.name} hears of it (opinion ${Math.round(t.opinion)}).` + (tier === 0 ? ' In an angry town, a refusal brings revolt a season nearer.' : '') };
 }
 
+/* Quick lookups for river crossings; called whenever a world is built or loaded. */
+function prepGeo() { GEO.riverSet = new Set(GEO.riverPairs || []); }
 const Game = {
   get state() { return S; }, get geo() { return GEO; },
   load(st) {
-    S = st; GEO = makeGeometry(st.seed);
+    S = st; GEO = st.geo === 4 ? makeGeometry(st.seed) : makeGeometryV3(st.seed); prepGeo();
     if (!DIFF[S.diff]) S.diff = 'knight';
     S.terr.forEach(t => { t.army.q = clamp(t.army.q, 1, XP_CAP); });   // armies from older saves start on the new experience scale
     const me = S.civs && S.civs[P];   // games begun under the old titles carry on under the new ones
@@ -2471,7 +2710,7 @@ const Game = {
     return GEO.ok;
   },
   newGame, endTurn, playerAct, sceneOpen, resolvePending, citizenChoice, digest, counsel, warCounsel, willing, status, income, terrYield,
-  investCost, levelOf, recruitInfo, recruitWhy, moodMult, force, canHost, courtReply, keepPromise, DILEMMAS, PROMISE_TEXT, besiegers, massing, revoltLimit, DIFF, FOLK_WANT, price, owned, dip, rel, loreOf, holder, relLabel, qualityLabel, bunkerLabel, armyTotal, power, enemiesOf, alliesOf, seasonName, findTerr, findCiv,
+  investCost, levelOf, botLines, archOf: c => (BOTS[c.bot] || {}).arch, riverBetween, RIVER_DEF, recruitInfo, recruitWhy, moodMult, force, canHost, courtReply, keepPromise, DILEMMAS, PROMISE_TEXT, besiegers, massing, revoltLimit, DIFF, FOLK_WANT, price, owned, dip, rel, loreOf, holder, relLabel, qualityLabel, bunkerLabel, armyTotal, power, enemiesOf, alliesOf, seasonName, findTerr, findCiv,
   estimate, log, checkVictory, TERRAINS, STATUS_LABEL, COST, AREAS, RES, BOTS, PETITIONS, fmt, sg,
 };
 if (typeof module !== 'undefined') module.exports = Game;
@@ -2753,7 +2992,7 @@ function parseOffline(text, sceneCiv) {
 function offlineScene(scene, text) {
   const s = ' ' + norm(text) + ' ', has = re => re.test(s);
   if (scene.kind === 'leader') {
-    const L = BOTS[S.civs[scene.civ].bot].lines;
+    const L = botLines(S.civs[scene.civ]);
     if (has(/ (goodbye|farewell|leave|that is all) /)) return { say: 'Until next time.', actions: [{ type: 'end' }] };
     if (scene.pending) {
       if (!text.includes('?') && has(/ (accept|yes|agree|agreed|aye|deal|i will|we will|gladly) /) && !has(/ (not|no|never|cannot|refuse|decline) /)) return { say: L.yes, actions: [{ type: 'accept_proposal' }], after: true };
@@ -3164,16 +3403,38 @@ const Art = (function () {
     return s + `</g><rect x="1.5" y="1.5" width="197" height="237" rx="5" fill="none" stroke="#c9a44a" stroke-width="3"/><rect x="5.5" y="5.5" width="189" height="229" rx="3" fill="none" stroke="#0c181c" stroke-opacity=".5" stroke-width="1"/></svg>`;
   }
 
-  /* The seven rulers, by court. */
-  const RULERS = {
-    Kharsa: { label: 'Khagan Batu-Sel', bg: '#8f2f24', skin: 'tan', hair: 'black', hairStyle: 'long', w: 48, jaw: 33, chin: 2, age: 1, brow: 6, browW: 5.5, open: 0.72, eyes: '#2d1c10', nose: 2, mouth: 'frown', moustache: 2, beard: 'goatee', scar: 1, gear: 'furHat', gearColor: '#7a231b', outfit: 'fur', cloth: '#4a2a22', trim: '#6b4a2e', jewel: '#d9b65a' },
-    Lysandra: { label: 'Doge Isaura Venn', bg: '#2f6f8f', skin: 'olive', hair: 'dark', hairStyle: 'bun', w: 44, jaw: 24, chin: 4, age: 1, brow: 0, browW: 3, arch: 3, eyes: '#4a6a3a', mouth: 'smile', lips: '#a8454a', blush: 1, pearls: 1, gear: 'corno', gearColor: '#1f5876', outfit: 'brocade', cloth: '#1f4f6b', trim: '#d9b65a', jewel: '#f3efe4' },
-    Aurun: { label: 'High Seer Maelis', bg: '#7d5fa3', skin: 'pale', hair: 'white', hairStyle: 'none', w: 44, jaw: 23, chin: 6, age: 2, brow: -1, browW: 2.6, browColor: 'grey', open: 0.85, eyes: '#7f95a8', mouth: 'flat', lips: '#b98478', gear: 'veil', gearColor: '#efe9da', outfit: 'vestment', cloth: '#ece5d2', trim: '#d9b65a' },
-    Norvald: { label: 'King Hrolf Stenmark', bg: '#4d6b4a', skin: 'fair', hair: 'grey', hairStyle: 'long', w: 49, jaw: 34, chin: 2, age: 2, brow: 5, browW: 6, eyes: '#5d7f99', nose: 3, mouth: 'frown', beard: 'long', blush: 1, gear: 'crownIron', outfit: 'fur', cloth: '#2f4a3a', trim: '#cfc8b4', jewel: '#7c858d' },
-    Zhaleh: { label: 'Empress Roxane Daryavash', bg: '#a3562f', skin: 'bronze', hair: 'black', hairStyle: 'long', w: 44, jaw: 22, chin: 5, age: 0, brow: 1, browW: 3.2, arch: 4, kohl: 1, eyes: '#6b4a1e', look: 1.5, mouth: 'smirk', lips: '#8f2732', earring: 2, gear: 'tiara', jewel: '#a8323a', outfit: 'robe', cloth: '#7a1f2a', trim: '#d9b65a' },
-    Skarn: { label: 'Sea-King Jorund Blacktide', bg: '#27365e', skin: 'tan', hair: 'black', hairStyle: 'long', w: 48, jaw: 32, chin: 3, age: 1, brow: 3, browW: 5.5, eyes: '#3a6a7a', nose: 2, mouth: 'grin', goldTooth: 1, beard: 'forked', patch: 1, earring: 1, gear: 'bandana', gearColor: '#9a2a24', outfit: 'coat', cloth: '#232a3a', trim: '#6b4a2e' },
-    Ithelmar: { label: 'Archon Sevrin Vale', bg: '#a8457a', skin: 'brown', hair: 'grey', hairStyle: 'short', w: 45, jaw: 25, chin: 6, age: 1, brow: 0, browW: 3.4, arch: 2, eyes: '#3a2a1c', mouth: 'flat', beard: 'goatee', specs: 1, gear: 'scholarCap', gearColor: '#6a2a50', outfit: 'scholar', cloth: '#5a2448', trim: '#d9b65a' },
+  /* Rulers: each kind of court has its dress (crown, robes, furs), but the face under it is rolled fresh every game. */
+  const DRESS = {
+    warlord: { gear: ['furHat'], outfit: 'fur', cloth: ['#4a2a22', '#3a2e22', '#4a3a2a'], trim: '#6b4a2e', beard: ['goatee', 'full', 'stubble'], moustache: 2, hairF: ['braids', 'long'], mouth: ['frown', 'flat', 'smirk'], scar: 0.5, brow: [4, 6] },
+    merchant: { gear: ['corno'], outfit: 'brocade', cloth: ['#1f4f6b', '#2a3f5a', '#4a2a4a'], trim: '#d9b65a', beard: ['none', 'goatee', 'moustache'], hairF: ['bun', 'long'], mouth: ['smile', 'smirk'], pearls: 1, brow: [-1, 1] },
+    priest: { gear: ['veil', 'skullcap'], outfit: 'vestment', cloth: ['#ece5d2', '#e6dcc4'], trim: '#d9b65a', beard: ['none', 'long', 'full'], hairF: ['long'], mouth: ['flat', 'flat', 'smile'], age: [1, 2, 2], brow: [-2, 0] },
+    northern: { gear: ['crownIron'], outfit: 'fur', cloth: ['#2f4a3a', '#3a4a5a', '#4a3a2a'], trim: '#cfc8b4', beard: ['long', 'full', 'forked'], hairF: ['braids', 'long'], mouth: ['frown', 'flat'], age: [1, 2, 2], brow: [3, 6] },
+    imperial: { gear: ['tiara', 'crownGold'], outfit: 'robe', cloth: ['#7a1f2a', '#5a1f4a', '#1f3a5a'], trim: '#d9b65a', beard: ['goatee', 'full', 'none'], hairF: ['long', 'bun'], mouth: ['smirk', 'smile'], kohl: 1, earring: 2, brow: [0, 2] },
+    pirate: { gear: ['bandana'], outfit: 'coat', cloth: ['#232a3a', '#3a2a22', '#2a3a2a'], trim: '#6b4a2e', beard: ['forked', 'full', 'stubble'], hairF: ['long', 'braids'], mouth: ['grin', 'smirk'], patch: 0.45, earring: 1, goldTooth: 0.6, brow: [2, 4] },
+    scholar: { gear: ['scholarCap'], outfit: 'scholar', cloth: ['#5a2448', '#2a3a5a', '#3a4a3a'], trim: '#d9b65a', beard: ['goatee', 'none', 'long'], hairF: ['bun', 'long'], mouth: ['flat', 'smile'], specs: 0.6, brow: [-1, 1] },
+    chivalrous: { gear: ['crownGold'], outfit: 'brocade', cloth: ['#2a4a7a', '#7a2a2a', '#2a5a3a'], trim: '#e6dcc4', beard: ['none', 'moustache', 'stubble'], hairF: ['long', 'braids'], mouth: ['smile', 'smile', 'flat'], age: [0, 0, 1], brow: [-1, 1] },
+    tyrant: { gear: ['crownIron', 'hood'], outfit: 'robe', cloth: ['#1f1f26', '#2a1f1f', '#26262a'], trim: '#6f7780', beard: ['goatee', 'none', 'stubble'], hairF: ['long', 'bun'], mouth: ['frown', 'flat'], age: [1, 2, 2], scar: 0.3, brow: [3, 5] },
   };
+  function ruler(c, archName) {
+    const d = DRESS[archName] || DRESS.northern, r = mulberry((c.face || (c.id * 7919 + 13)) | 0), pick = a => a[Math.floor(r() * a.length)];
+    const f = c.gender === 'f' || (c.gender == null && r() < 0.4), age = d.age ? pick(d.age) : pick([0, 1, 1, 2]);
+    const gear = pick(d.gear);
+    const o = { label: c.leader, bg: c.banner || '#4d6b4a', skin: pick(['pale', 'fair', 'fair', 'olive', 'tan', 'bronze', 'brown', 'dark']),
+      hair: age === 2 ? pick(['grey', 'white', 'grey']) : pick(['black', 'dark', 'brown', 'chestnut', 'red', 'blond']),
+      hairStyle: f ? pick(d.hairF) : gear === 'veil' || gear === 'hood' ? 'none' : pick(['long', 'short', 'short', 'balding']),
+      w: 43 + Math.floor(r() * 6), jaw: f ? 21 + Math.floor(r() * 5) : 27 + Math.floor(r() * 8), chin: Math.floor(r() * 7), age,
+      brow: d.brow[0] + Math.floor(r() * (d.brow[1] - d.brow[0] + 1)), browW: f ? 2.8 + r() : 4 + r() * 2, arch: Math.floor(r() * 4), open: 0.75 + r() * 0.25,
+      eyes: pick(['#5a3d24', '#3a2a1c', '#4a6a3a', '#5d7f99', '#6b5a2e', '#3f4f5a', '#7f95a8']), nose: Math.floor(r() * 4), mouth: pick(d.mouth),
+      beard: f ? 'none' : pick(d.beard), moustache: !f && d.moustache && r() < 0.5 ? d.moustache : 0, lips: f ? pick(['#a8454a', '#8f2732', '#b06a60', '#9a5a50']) : null, blush: r() < 0.4,
+      kohl: d.kohl && (f || r() < 0.4) ? 1 : 0, earring: d.earring && (f || r() < 0.5) ? d.earring : 0, pearls: f && d.pearls ? 1 : 0,
+      scar: d.scar && r() < d.scar ? 1 : 0, patch: d.patch && r() < d.patch ? 1 : 0, specs: d.specs && r() < d.specs ? 1 : 0, goldTooth: d.goldTooth && r() < d.goldTooth ? 1 : 0,
+      gear, gearColor: gear === 'veil' ? '#efe9da' : gear === 'hood' ? '#1f1f26' : gear === 'bandana' ? pick(['#9a2a24', '#2a4a7a', '#2a5a2a']) : gear === 'corno' ? pick(['#1f5876', '#6a2a2a']) : gear === 'scholarCap' ? pick(['#6a2a50', '#2a3a6a']) : null,
+      outfit: d.outfit, cloth: pick(d.cloth), trim: d.trim, jewel: pick(['#a8323a', '#2f6f8f', '#3a7a4a', '#7a4aa8']) };
+    if (o.mouth === 'grin' && f) o.mouth = 'smirk';
+    if (gear === 'veil') o.hairStyle = 'none';
+    return paint(o);
+  }
+
   /* Your advisor and commander are rolled from the game's seed: the same faces all through one game, new ones in the next. */
   const TONES = ['pale', 'fair', 'fair', 'olive', 'tan', 'bronze', 'brown', 'dark'], EYES = ['#5a3d24', '#3a2a1c', '#4a6a3a', '#5d7f99', '#6b5a2e', '#3f4f5a'];
   function court(kind, seed) {
@@ -3199,7 +3460,7 @@ const Art = (function () {
     let h = 2166136261; for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
     const r = mulberry(h), pick = a => a[Math.floor(r() * a.length)], roll = Math.floor(r() * 3), woman = traits ? !!traits.woman : WOMEN.includes(name), age = traits && traits.age != null ? traits.age : roll;
     const earth = ['#6b5a3c', '#5a4a36', '#4f5a44', '#6a4a3a', '#52505a', '#7a6a48', '#44525a', '#6e5330'];
-    const gearBy = { plains: 'straw', valley: 'cap', coast: 'knit', forest: 'hood', hills: 'coif', mountains: 'coif', steppe: 'furCap', desert: 'wrap', marsh: 'straw' };
+    const gearBy = { plains: 'straw', valley: 'cap', coast: 'knit', forest: 'hood', hills: 'coif', mountains: 'coif', steppe: 'furCap', desert: 'wrap', marsh: 'straw', jungle: 'wrap' };
     let gear = r() < 0.62 ? gearBy[terrain] || 'cap' : 'none';
     if (woman && (gear === 'cap' || gear === 'coif' || gear === 'furCap' || gear === 'knit') && r() < 0.75) gear = 'kerchief';
     let hairStyle = woman ? pick(['long', 'bun', 'braids', 'long']) : pick(['short', 'short', 'balding', 'crop', 'long']);
@@ -3215,7 +3476,7 @@ const Art = (function () {
     return paint(o);
   }
   return {
-    ruler: short => paint(RULERS[short] || RULERS.Norvald), advisor: seed => court('advisor', seed), commander: seed => court('commander', seed), citizen, shade,
+    rulerOf: (c, archName) => ruler(c, archName), advisor: seed => court('advisor', seed), commander: seed => court('commander', seed), citizen, shade,
   };
 })();
 
@@ -3275,19 +3536,50 @@ const Art = (function () {
     if (c[0] < view.x + 60 || c[0] > view.x + view.w - 60 || c[1] < view.y + 50 || c[1] > view.y + view.h - 50) focusOn(id);
   }
   const swatch = k => `<i class="sw ${k}" style="${k === 'enemy' || k === 'rebel' || k === 'unknown' ? '' : 'background:var(--st-' + k + ')'}"></i>`;
+  /* Little pictures of each kind of country, drawn on a 20 x 20 grid. */
+  const ICONS = {
+    plains: '<path d="M4 15c0-3 1-5 2-7M6 15c0-2 1-4 3-5M10 15c0-3-1-5-2-7M12 15c0-2 1-5 3-6M15 15c0-2 0-4-1-6" stroke="#4d7a2a" stroke-width="1.6" fill="none" stroke-linecap="round"/>',
+    valley: '<path d="M10 16V5M10 8l-3-2M10 8l3-2M10 11l-3-2M10 11l3-2M10 14l-3-2M10 14l3-2" stroke="#a5791f" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M3 17q7-3 14 0" stroke="#3d7fa0" stroke-width="1.6" fill="none"/>',
+    coast: '<path d="M3 10q2.5-2.5 5 0t5 0t5 0M3 14q2.5-2.5 5 0t5 0t5 0" stroke="#2d6f92" stroke-width="1.7" fill="none" stroke-linecap="round"/>',
+    forest: '<path d="M7 3l-4 7h2.5l-3 5h9l-3-5H11z" fill="#2f5d2c"/><path d="M14 6l-3 5h2l-2.5 4h7L15 11h2z" fill="#3e7438"/><path d="M7 15v2M14 15v2" stroke="#5a3a20" stroke-width="1.6"/>',
+    jungle: '<path d="M10 17q1-6-1-10" stroke="#6b4a26" stroke-width="1.8" fill="none"/><path d="M9 7q-5-2-7 2q4-2 7-1zM9 7q5-3 8 0q-4-1-8 0zM9 7q-2-4 1-5q-1 3-1 5zM9 7q3-1 5 3q-3-2-5-3z" fill="#2f7a3a"/>',
+    hills: '<path d="M2 16q4-9 8 0zM8 16q5-11 10 0z" fill="#a8864f" stroke="#6e532a" stroke-width="1.2" stroke-linejoin="round"/>',
+    mountains: '<path d="M1 17L8 4l7 13z" fill="#7a7368" stroke="#4a443c" stroke-width="1.1"/><path d="M6 8l2-4 2 4-1 1-1-1-1 1z" fill="#f3efe4"/><path d="M10 17l4.5-8 4.5 8z" fill="#8d8579" stroke="#4a443c" stroke-width="1.1"/>',
+    steppe: '<path d="M3 16c2-4 4-7 7-9M7 16c1-3 3-6 6-8M11 16c1-3 3-5 6-6" stroke="#8a8a30" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M3 6h6M5 9h5" stroke="#c9c29a" stroke-width="1.2" stroke-linecap="round"/>',
+    desert: '<circle cx="14.5" cy="5.5" r="2.6" fill="#e3a530"/><path d="M1 17q5-6 10-2q4-4 8 2z" fill="#d6ae5e" stroke="#9a7430" stroke-width="1"/>',
+    marsh: '<path d="M6 15V6M10 15V4M14 15V7" stroke="#5b6a2f" stroke-width="1.5"/><rect x="5" y="5" width="2" height="4" rx="1" fill="#6b4a26"/><rect x="9" y="3" width="2" height="4" rx="1" fill="#6b4a26"/><path d="M2 16q4-2 8 0t8 0" stroke="#3d7fa0" stroke-width="1.6" fill="none"/>',
+  };
+  const ICON_DEFS = Object.keys(ICONS).map(k => `<symbol id="ic-${k}" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9.6" fill="#f4ecd6" stroke="#14110a" stroke-opacity=".35"/>${ICONS[k]}</symbol>`).join('');
+  const iconSvg = k => `<svg class="ticon-inline" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.6" fill="#f4ecd6"/>${ICONS[k] || ''}</svg>`;
   function renderMap() {
     const S = st(), cells = Game.geo.cells;
     let h = `<defs>
-      <pattern id="pfog" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#1d363d"/><rect width="2" height="8" fill="#2a4850"/></pattern>
+      <pattern id="pfog" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#26414a"/><rect width="2" height="8" fill="#33545e"/></pattern>
       <pattern id="pwar" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#c4503e"/><rect width="2.5" height="9" fill="#8f3327"/></pattern>
-      <pattern id="pgrat" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#1f4049" stroke-width="1"/></pattern>
-    </defs><rect width="${W}" height="${H}" fill="#17323a"/><rect width="${W}" height="${H}" fill="url(#pgrat)"/>`;
+      <pattern id="pgrat" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#5592ac" stroke-width="1"/></pattern>
+      ${ICON_DEFS}
+      <clipPath id="seenclip">${S.terr.filter(t => t.seen).map(t => `<polygon points="${cells[t.id].poly.map(p => p[0] + ',' + p[1]).join(' ')}"/>`).join('')}</clipPath>
+    </defs><rect width="${W}" height="${H}" fill="#4a8bab"/><rect width="${W}" height="${H}" fill="url(#pgrat)"/>`;
     const pts = id => cells[id].poly.map(p => p[0] + ',' + p[1]).join(' ');
+    const line = L => L.map(p => p[0] + ',' + p[1]).join(' ');
     S.terr.forEach(t => { h += `<polygon class="halo" points="${pts(t.id)}"/>`; });
     S.terr.forEach(t => {
       const s = Game.status(t);
       h += `<polygon class="land st-${s}" points="${pts(t.id)}" data-sel="${t.id}" tabindex="0" role="button" aria-label="${esc(t.seen ? t.name : 'Unexplored land')}, ${Game.STATUS_LABEL[s]}"/>`;
     });
+    /* rivers and mountain ranges, drawn only over land you have seen */
+    const geo = Game.geo; let gx = '';
+    (geo.rivers || []).forEach(R => { gx += `<polyline class="river-bank" points="${line(R)}"/><polyline class="river" points="${line(R)}"/>`; });
+    (geo.ranges || []).forEach(rg => rg.segs.forEach(sg => {
+      if (sg.pass) { gx += `<polyline class="pass" points="${line(sg.pts)}"/>`; return; }
+      gx += `<polyline class="ridge" points="${line(sg.pts)}"/>`;
+      let acc = 0; for (let k = 1; k < sg.pts.length; k++) {
+        const [x0, y0] = sg.pts[k - 1], [x1, y1] = sg.pts[k], d = Math.hypot(x1 - x0, y1 - y0);
+        for (let u = (14 - acc) / (d || 1); u <= 1; u += 14 / (d || 1)) { const x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u; gx += `<path class="peak" d="M${(x - 8).toFixed(1)} ${(y + 5).toFixed(1)}L${x.toFixed(1)} ${(y - 9).toFixed(1)}L${(x + 8).toFixed(1)} ${(y + 5).toFixed(1)}Z"/><path class="snow" d="M${(x - 3.2).toFixed(1)} ${(y - 3.4).toFixed(1)}L${x.toFixed(1)} ${(y - 9).toFixed(1)}L${(x + 3.2).toFixed(1)} ${(y - 3.4).toFixed(1)}Z"/>`; }
+        acc = (acc + d) % 14;
+      }
+    }));
+    h += `<g clip-path="url(#seenclip)">${gx}</g>`;
     S.terr.forEach(t => { if (t.seen && Game.besiegers(t).length) h += `<polygon class="siegering" points="${pts(t.id)}"/>`; });
     if (S.terr[sel]) h += `<polygon class="selring" points="${pts(sel)}"/>`;
     S.terr.forEach(t => {
@@ -3300,14 +3592,15 @@ const Art = (function () {
       if (own >= 0 && S.civs[own].capital === t.id) h += star(cx, cy - (two ? 38 : 24), 8);
       if (two) h += `<text class="tname" x="${cx.toFixed(1)}" y="${(cy - 19).toFixed(1)}">${esc(words[0])}</text><text class="tname" x="${cx.toFixed(1)}" y="${(cy - 4).toFixed(1)}">${esc(words.slice(1).join(' '))}</text>`;
       else h += `<text class="tname" x="${cx.toFixed(1)}" y="${(cy - 4).toFixed(1)}">${esc(t.name)}</text>`;
-      const w = label.length * 7.6 + 19, x0 = cx - w / 2 + 7.5;
+      const w = label.length * 7.6 + 19 + 22, x0 = cx - w / 2 + 7.5, ix = x0 + 11.5 + label.length * 7.6 + 3;
+      h += `<use href="#ic-${t.terrain}" class="ticon" x="${ix.toFixed(1)}" y="${(cy + 2.5).toFixed(1)}" width="19" height="19"/>`;
       h += `<circle class="bdot" cx="${x0.toFixed(1)}" cy="${(cy + 12).toFixed(1)}" r="7.5" fill="${rebel ? '#5c1512' : own < 0 ? '#3d4435' : S.civs[own].banner}"/>` +
         (own >= 0 || rebel ? `<text class="binit" x="${x0.toFixed(1)}" y="${(cy + 15.4).toFixed(1)}">${rebel ? 'R' : esc(S.civs[own].short.charAt(0))}</text>` : '') +
         `<text class="tcount" x="${(x0 + 11.5).toFixed(1)}" y="${(cy + 17).toFixed(1)}">${label}</text>`;
     });
     $('#map').innerHTML = h;
     $('#legend').innerHTML = ['yours', 'ally', 'friend', 'neutral', 'free', 'enemy', 'unknown'].map(k => `<span>${swatch(k)}${k === 'enemy' ? 'Enemy or rebels' : Game.STATUS_LABEL[k]}</span>`).join('') +
-      '<span>★ capital</span><span><i class="sw siege"></i>under siege</span><span>number = soldiers (~ scouted, ? unknown, [ ] bunkered, +allied troops)</span><span>drag to move, scroll or pinch to zoom</span>';
+      '<span>★ capital</span><span><i class="sw river"></i>river (harder to attack across)</span><span><i class="sw ridge"></i>mountain range (impassable)</span><span><i class="sw siege"></i>under siege</span><span>number = soldiers (~ scouted, ? unknown, [ ] bunkered, +allied troops)</span><span>drag to move, scroll or pinch to zoom</span>';
   }
 
   /* ---------- territory sheet ---------- */
@@ -3333,21 +3626,21 @@ const Art = (function () {
     const visible = mine || (own && Game.dip(0, own.id).pact);
     let army;
     if (visible) army = `<p><b class="num">${fmt(t.army.n)}</b> ${Game.qualityLabel(t.army.q)} soldiers, experience level ${Game.levelOf(t.army.q)}${t.army.b ? ', ' + Game.bunkerLabel(t.army.b) : ''}</p>` + (mine ? `<small>${t.army.b ? 'Cannot march while bunkered.' : t.army.sg ? 'Besieging ' + esc(S.terr[t.army.sg.to].name) + '; it can attack only there.' : fmt(t.army.n - t.army.fresh) + ' free to march this turn.'}</small>` : '');
+    else if (t.intel) army = `<p>About <b class="num">${fmt(t.intel.n)}</b> soldiers${t.intel.b === 2 ? ', bunkered' : ''}</p><small>Scouts' count from turn ${t.intel.turn}${S.turn - t.intel.turn > 2 ? '; it may be stale' : ''}.</small>`;
+    else army = '<p>Unknown</p><small>Send scouts to count the garrison.</small>';
     const myHere = !mine && Game.force(t, 0);
     if (myHere && myHere.n > 0) army += `<p>Your soldiers here: <b class="num">${fmt(myHere.n)}</b>, level ${Game.levelOf(myHere.q)}${myHere.sg ? ', besieging ' + esc(S.terr[myHere.sg.to].name) : ''}</p><small>${fmt(myHere.n - myHere.fresh)} free to march or attack this turn. They must leave if your common war ends.</small>`;
     const guests = (t.guests || []).filter(g => g.n > 0 && g.c !== 0);
     if (guests.length && (mine || visible)) army += `<small>Allied soldiers here: ${guests.map(g => fmt(g.n) + ' ' + esc(S.civs[g.c].short)).join(', ')}. They help defend it against their enemies.</small>`;
     const sieged = Game.besiegers(t);
     if (sieged.length) army += `<small class="neg">Under siege from ${sieged.map(x => esc(x.from.name)).join(' and ')}: its bunkers protect far less.</small>`;
-    else if (t.intel) army = `<p>About <b class="num">${fmt(t.intel.n)}</b> soldiers${t.intel.b === 2 ? ', bunkered' : ''}</p><small>Scouts' count from turn ${t.intel.turn}${S.turn - t.intel.turn > 2 ? '; it may be stale' : ''}.</small>`;
-    else army = '<p>Unknown</p><small>Send scouts to count the garrison.</small>';
     let opinion;
-    const mm = Game.moodMult(t), moodLine = `<small>${mm >= 1 ? 'Happy people work harder' : 'Unhappy people shirk'}: output ${mm >= 1 ? '+' : '−'}${Math.round(Math.abs(mm - 1) * 100)}% compared with a middling town.</small>`;
+    const mm = Game.moodMult(t), moodLine = `<small>${mm >= 1 ? 'Happy people work harder.' : 'Unhappy people work less.'}</small>`;
     if (mine) opinion = moodLine + `<div class="meter ${t.opinion < 35 ? 'bad' : t.opinion < 50 ? 'warn' : ''}"><i style="width:${t.opinion.toFixed(0)}%"></i></div><p><b class="num">${Math.round(t.opinion)}</b> of 100: the people are ${moodWord(t.opinion)}.</p>` + (t.unrest ? `<small class="neg">Unrest: ${t.unrest} angry season${t.unrest > 1 ? 's' : ''} in a row. ${Game.revoltLimit(t)} below 30 and they revolt.</small>` : t.opinion < 30 ? '<small class="neg">Below 30. If this lasts ' + Game.revoltLimit(t) + ' seasons they revolt.</small>' : '');
     else if (rebel) opinion = '<p>They have thrown off your rule and armed themselves. Only a battle will bring them back.</p>';
     else if (own) opinion = `<p>Under ${esc(own.short)}, the people seem ${moodWord(t.opinion)}.</p>`;
     else opinion = '<p>They govern themselves and mean to keep it that way.</p>' + (t.folk && t.folk.known ? '<small class="neg">They have sworn never to join you. Only force will take this land.</small>' : `<small>Diplomats might win them over. They are short of ${Game.FOLK_WANT[t.terrain]}.</small>`);
-    const nbs = t.nb.map(n => { const o = S.terr[n], os = Game.status(o); return `<button class="nb" type="button" data-sel="${n}">${swatch(os)}${esc(o.seen ? o.name : 'Unexplored')}</button>`; }).join('');
+    const nbs = t.nb.map(n => { const o = S.terr[n], os = Game.status(o); return `<button class="nb" type="button" data-sel="${n}">${swatch(os)}${esc(o.seen ? o.name : 'Unexplored')}${Game.riverBetween(t.id, n) ? ' <small>(across a river)</small>' : ''}</button>`; }).join('');
     const ideas = [];
     if (mine) {
       ideas.push(idea('Raise soldiers here', `Raise 200 soldiers in ${t.name}`), idea('Raise the maximum', `Raise maximum soldiers in ${t.name}`), idea('Visit the citizens', `Visit the citizens of ${t.name} and hear their concerns`));
@@ -3367,7 +3660,7 @@ const Art = (function () {
       if (own) ideas.push(idea(`Meet ${own.leader}`, `Request an audience with ${own.leader} of ${own.short}`));
     }
     el.innerHTML = `<div class="sheet-head"><h2>${esc(t.name)}</h2><span class="chip ${s}">${Game.STATUS_LABEL[s]}</span>${isCap ? '<span class="chip plain">★ Capital</span>' : ''}
-        <span class="sub">${T.label}${t.coastal ? ', on the coast' : ''} · ${own ? esc(own.name) : rebel ? 'Rebel peasants' : 'Independent free folk'}</span></div>
+        <span class="sub">${iconSvg(t.terrain)} ${T.label}${t.coastal ? ', on the coast' : ''} · ${own ? esc(own.name) : rebel ? 'Rebel peasants' : 'Independent free folk'}</span></div>
       <div class="facts">
         <div class="fact"><h4>People</h4><p><b class="num">${fmt(t.pop)}</b> inhabitants</p>
           <div class="barline">${cults.map(c => `<i style="width:${(c.p * 100).toFixed(1)}%;background:${c.c}"></i>`).join('')}</div>
@@ -3377,7 +3670,7 @@ const Art = (function () {
           <div class="keys">${lw.map(x => `<span style="--c:${x[2]}">${x[0]} ${Math.round(x[1] / lsum * 100)}%</span>`).join('')}</div></div>
         <div class="fact"><h4>${mine ? 'Opinion of your rule' : 'Mood'}</h4>${opinion}</div>
         <div class="fact"><h4>${mine ? 'Yields each turn' : 'Worth each turn, roughly'}</h4><div class="yield num"><span><b>${y.food.toFixed(1)}</b> food</span><span><b>${y.materials.toFixed(1)}</b> materials</span><span><b>${y.weapons.toFixed(1)}</b> weapons</span><span><b>${y.money.toFixed(1)}</b> money</span></div>
-          <small>${mine ? `Includes ${mm >= 1 ? '+' : '−'}${Math.round(Math.abs(mm - 1) * 100)}% for the people's mood. ` : ''}${T.def > 1 ? 'Defenders fight ' + Math.round((T.def - 1) * 100) + '% harder on this ground. ' : ''}${isCap ? 'Capital: +25% yields, stronger walls.' : ''}</small></div>
+          <small>${T.def > 1 ? 'Defenders fight ' + Math.round((T.def - 1) * 100) + '% harder on this ground. ' : ''}${isCap ? 'Capital: +25% yields, stronger walls.' : ''}</small></div>
         ${mine ? `<div class="fact"><h4>Recruits this season</h4><p><b class="num">${fmt(Game.recruitInfo(t).cap)}</b> more can be raised</p><small>${esc(Game.recruitWhy(t))}.</small></div>` : ''}
         <div class="fact"><h4>Army</h4>${army}</div>
         <div class="fact"><h4>Borders</h4><div class="nbs">${nbs}</div></div>
@@ -3413,10 +3706,10 @@ const Art = (function () {
       el.innerHTML = `<div><h3>The world</h3><p>You and your pact allies hold <b class="num">${held}</b> of <b class="num">${S.terr.length}</b> territories.</p><small>Hold them all, alone or with allies, and the game is won.</small></div>` +
         (met.length ? '' : '<p class="hint">You have met no other rulers yet. Explore, and they will find you.</p>') +
         met.map(c => {
-          if (!c.alive) return `<div class="court gone"><div class="mini">${Art.ruler(c.short)}</div><h4>${esc(c.name)}</h4><div class="ruler">Destroyed</div></div>`;
+          if (!c.alive) return `<div class="court gone"><div class="mini">${Art.rulerOf(c, Game.archOf(c))}</div><h4>${esc(c.name)}</h4><div class="ruler">Destroyed</div></div>`;
           const d = Game.dip(0, c.id), r = Game.rel(0, c.id), others = S.civs.filter(o => o.alive && o.id !== 0 && o.id !== c.id);
           const wars = others.filter(o => Game.dip(c.id, o.id).war).map(o => o.short), pacts = others.filter(o => Game.dip(c.id, o.id).pact).map(o => o.short);
-          return `<div class="court"><div class="mini">${Art.ruler(c.short)}</div><h4>${esc(c.name)}</h4><div class="ruler">${esc(c.leader)} · ${Game.owned(c.id).length} territories</div>
+          return `<div class="court"><div class="mini">${Art.rulerOf(c, Game.archOf(c))}</div><h4>${esc(c.name)}</h4><div class="ruler">${esc(c.leader)} · ${Game.owned(c.id).length} territories</div>
             <div class="tags">${d.war ? '<span class="tag war">At war</span>' : '<span class="tag">At peace</span>'}${d.pact ? '<span class="tag pact">Military pact</span>' : ''}${d.trade ? '<span class="tag trade">Trade agreement</span>' : ''}</div>
             <div class="rel"><div class="meter ${r < -30 ? 'bad' : r < 10 ? 'warn' : ''}"><i style="width:${(r + 100) / 2}%"></i></div>Relations <b class="num">${r}</b> (${Game.relLabel(r)})${wars.length ? '<br>Also at war with ' + esc(wars.join(', ')) : ''}${pacts.length ? '<br>Allied to ' + esc(pacts.join(', ')) : ''}</div>
             <p class="lore">${esc(Game.loreOf(c.id).join(' '))}</p>
@@ -3504,7 +3797,7 @@ const Art = (function () {
   /* ---------- cut scenes ---------- */
   function portrait(sc) {
     const S = st();
-    if (sc.kind === 'leader') return Art.ruler(S.civs[sc.civ].short);
+    if (sc.kind === 'leader') return Art.rulerOf(S.civs[sc.civ], Game.archOf(S.civs[sc.civ]));
     if (sc.kind === 'citizen' || sc.kind === 'envoy') return Art.citizen(sc.face || sc.name, sc.name, sc.terrain || 'plains', sc.traits);
     return sc.kind === 'general' ? Art.commander(S.seed) : Art.advisor(S.seed);
   }
@@ -3587,7 +3880,7 @@ const Art = (function () {
     if (out.choice) { const r = Game.citizenChoice(sc, out.choice); results.push(r); if (!r.ok) out.say = 'Then it seems you cannot, my lord.'; }
     const mark = st().log.length;
     const fx = run(out.actions || [], sc);
-    if (out.verdict && fx.results.length) { const L = Game.BOTS[st().civs[sc.civ].bot].lines; out.say = fx.results[0].ok ? L.yes : L.no; }
+    if (out.verdict && fx.results.length) { const L = Game.botLines(st().civs[sc.civ]); out.say = fx.results[0].ok ? L.yes : L.no; }
     if (out.say) voice(sc, true);
     if (fx.results.some(r => r.battle)) Sound.fx('clash');
     if (out.say) { sc.lines.push({ who: 'them', x: out.say }); st().log.splice(Math.min(mark, st().log.length), 0, { t: st().turn, k: 'say', h: sc.name, x: out.say }); }
@@ -3606,7 +3899,7 @@ const Art = (function () {
   }
 
   /* ---------- dialogs ---------- */
-  function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheetbox" tabindex="-1" aria-labelledby="mTitle">${html}</div>`; m.hidden = false; const f = m.querySelector('input') || m.querySelector('.sheetbox'); f.focus(); m.scrollTop = 0; m.querySelector('.sheetbox').scrollTop = 0; }
+  function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheetbox" tabindex="-1" aria-labelledby="mTitle"><button class="xclose" type="button" data-close aria-label="Close">×</button>${html}</div>`; m.hidden = false; const f = m.querySelector('input') || m.querySelector('.sheetbox'); f.focus(); m.scrollTop = 0; m.querySelector('.sheetbox').scrollTop = 0; }
   function closeModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
   function showCommands() {
     const S = st(), me = S.civs[0], cap = S.terr[me.capital], mine = Game.owned(0);
@@ -3630,12 +3923,12 @@ const Art = (function () {
   const LOGO = `<svg class="logo" viewBox="0 0 120 124" aria-hidden="true"><g transform="rotate(-42 60 72)"><path d="M56 30L60 14L64 30V92H56Z" fill="#c9d0d4" stroke="#525a61" stroke-width="2" stroke-linejoin="round"/><path d="M60 24V90" stroke="#8a949b" stroke-width="1.6"/><rect x="43" y="91" width="34" height="7" rx="3" fill="#d4a94a" stroke="#7a5d1c" stroke-width="2"/><rect x="56.5" y="98" width="7" height="14" fill="#6b4a2e" stroke="#3f2a18" stroke-width="1.5"/><circle cx="60" cy="116" r="5" fill="#d4a94a" stroke="#7a5d1c" stroke-width="2"/></g><g transform="rotate(42 60 72)"><path d="M56 30L60 14L64 30V92H56Z" fill="#c9d0d4" stroke="#525a61" stroke-width="2" stroke-linejoin="round"/><path d="M60 24V90" stroke="#8a949b" stroke-width="1.6"/><rect x="43" y="91" width="34" height="7" rx="3" fill="#d4a94a" stroke="#7a5d1c" stroke-width="2"/><rect x="56.5" y="98" width="7" height="14" fill="#6b4a2e" stroke="#3f2a18" stroke-width="1.5"/><circle cx="60" cy="116" r="5" fill="#d4a94a" stroke="#7a5d1c" stroke-width="2"/></g><path d="M40 38L35 12L49 24L60 6L71 24L85 12L80 38Z" fill="#d4a94a" stroke="#7a5d1c" stroke-width="2.5" stroke-linejoin="round"/><rect x="39" y="37" width="42" height="9" rx="2" fill="#e3bd62" stroke="#7a5d1c" stroke-width="2.5"/><circle cx="60" cy="41.500" r="3" fill="#a8323a"/><circle cx="48" cy="41.500" r="2.200" fill="#2f6f8f"/><circle cx="72" cy="41.500" r="2.200" fill="#2f6f8f"/><circle cx="35" cy="12" r="3" fill="#e3bd62" stroke="#7a5d1c" stroke-width="1.5"/><circle cx="60" cy="6" r="3" fill="#e3bd62" stroke="#7a5d1c" stroke-width="1.5"/><circle cx="85" cy="12" r="3" fill="#e3bd62" stroke="#7a5d1c" stroke-width="1.5"/></svg>`;
   /* The welcome: shown on a first visit and at the start of every new game. */
   function showIntro(kind) {
-    modal(`<div class="hero">${LOGO}<h2 id="mTitle">Crown <i>&amp;</i> Conquest</h2></div>
+    modal(`<div class="intro"><div class="hero">${LOGO}<h2 id="mTitle">Crown <i>&amp;</i> Conquest</h2></div>
       <p>Welcome to Crown &amp; Conquest! This is a turn-based strategy game set in a fictional medieval world.</p>
       <p>The objective of the game is to expand your kingdom through a combination of trade, diplomacy, and war. Think of it as a crossover between Catan and Risk.</p>
-      <p>You start as the ruler of a small kingdom on a wide continent. Drag the map to move it, scroll or pinch to zoom. Each turn your territories yield money, food, materials and weapons. Spend them as you like, talk to whoever you like, then press <b>End turn</b> and the other kingdoms (controlled by the computer) will make their moves.</p>
+      <p>You start as the ruler of a small kingdom on a wide continent. Each turn your territories yield money, food, materials and weapons. Make sure your citizens are happy or they may revolt. Spend resources as you like, talk to whoever you like, then press <b>End turn</b> and the other kingdoms (controlled by the computer) will make their moves.</p>
       <p>At any time, click <b>How to play</b> for more detailed instructions.</p>
-      <div class="row">${kind === 'first' ? '<button class="btn primary" type="button" data-setup>Set up my kingdom</button><button class="btn" type="button" data-close>Start playing</button>' : '<button class="btn primary" type="button" data-close>Begin</button>'}<button class="btn" type="button" data-help>How to play</button></div>`);
+      <div class="row">${kind === 'first' ? '<button class="btn primary" type="button" data-setup>Set up my kingdom</button><button class="btn" type="button" data-close>Start playing</button>' : '<button class="btn primary" type="button" data-close>Begin</button>'}<button class="btn" type="button" data-help>How to play</button></div></div>`);
   }
   function showHelp() {
     const cap = esc(st().terr[st().civs[0].capital].name);
@@ -3643,6 +3936,11 @@ const Art = (function () {
       ${EDITION === 'web' ? `<h3>Giving orders</h3>
       <p>Type short commands in the Chronicle box, such as "recruit 300 in ${cap}" or "invest in agriculture", and press Enter. <b>All commands</b>, under the Chronicle, lists every command with examples you can click. Clicking a territory on the map also offers ready-made orders for it. Everything said to you is kept in the Chronicle so you can scroll back and reread it.</p>` : `<h3>Giving orders</h3>
       <p>Type orders in the Chronicle box the way you would tell a game master: "Raise 300 soldiers in the capital and send scouts north", "Throw a feast for the miners", "Offer the Doge grain for iron". <b>All commands</b> lists plain commands that always work. Everything said to you is kept in the Chronicle so you can scroll back and reread it.</p>`}
+      <h3>The map</h3>
+      <ul><li>Drag the map to move it; scroll or pinch to zoom. Click a territory for its details, or right-click it for quick orders.</li>
+      <li>Every game draws a new continent of 100 territories. The little picture on each territory shows its country: grassland, river valley, coast, forest, jungle, hills, mountains, steppe, desert or marsh. Rough country (forest, jungle, hills, mountains, marsh) is easier to defend.</li>
+      <li><b>Mountain ranges</b> (rows of peaks along a border) cannot be crossed at all. Armies must go round, or through a pass where the peaks break off.</li>
+      <li><b>Rivers</b> run along borders down to the sea. Attacking across a river is harder: the defenders count 25% stronger. Lakes are simply water; no one crosses them.</li></ul>
       <h3>Your realm</h3>
       <ul><li><b>Taxes</b> bring money but slow food production and anger people.</li>
       <li><b>Investments</b> cost money and raise output for good: agriculture (food), production (materials), military (weapons), education (a little of everything).</li>
@@ -3709,7 +4007,7 @@ const Art = (function () {
   }
   function intro() {
     const S = st(), me = S.civs[0], cap = S.terr[me.capital];
-    Game.log('gm', `You are ${me.leader}, newly raised to rule the ${me.name}. Four territories answer to you, and ${cap.name} is your capital. ${Game.loreOf(0).join(' ')} Beyond your borders lie free peoples, six rival courts you have yet to meet, and a great deal of blank map.`);
+    Game.log('gm', `You are ${me.leader}, newly raised to rule the ${me.name}. Four territories answer to you, and ${cap.name} is your capital. ${Game.loreOf(0).join(' ')} Beyond your borders lie free peoples, nine rival kingdoms you have yet to meet, and a great deal of blank map.`);
     Game.log('ok', EDITION === 'web' ? 'Type commands in the box below, such as "recruit 200 in ' + cap.name + '" or "talk to my advisor". Press All commands for the full list, or click any territory on the map for ready-made orders. When you have done all you wish this season, press End turn.' : 'Write what you want to do in the box below, in your own words, as you would tell a game master. Click any territory on the map to read about it. When you have done all you wish this season, press End turn.');
     Game.log('ok', 'You win by holding every territory in the world, alone or together with rulers who share a military pact with you.');
   }
@@ -3727,6 +4025,7 @@ const Art = (function () {
     if ((el = q('[data-zoom]'))) { const z = el.dataset.zoom; if (z === 'in') zoomBy(1 / 1.35); else if (z === 'out') zoomBy(1.35); else if (z === 'home') homeView(); else setView({ x: 0, y: 0, w: W }); return; }
     if (q('#btnMusic')) { toggleMusic(); return; }
     if (q('#btnSound')) { toggleSound(); return; }
+    if ((el = q('[data-quick]'))) { quick(el.dataset.quick); return; }
     if ((el = q('[data-fill]'))) { if (el.hasAttribute('data-close')) closeModal(); const ta = $('#cmdText'); ta.value = el.dataset.fill; ta.focus(); return; }
     if ((el = q('[data-say]'))) { sceneSay(el.dataset.say); return; }
     if ((el = q('[data-tab]'))) { tab = el.dataset.tab; renderLedger(); return; }
@@ -3756,11 +4055,55 @@ const Art = (function () {
     gesture(e);
     if (e.key === 'Enter' && !e.shiftKey && (e.target.id === 'cmdText' || e.target.id === 'scText')) { e.preventDefault(); e.target.form.requestSubmit(); }
     else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.land')) { e.preventDefault(); sel = +e.target.dataset.sel; renderMap(); renderSheet(); }
+    else if (e.key === 'Escape' && !$('#ctx').hidden) { closeCtx(); }
     else if (e.key === 'Escape') { if (!$('#modal').hidden) closeModal(); else if (scene && !scene.pending) closeScene(); }
   });
 
   document.addEventListener('input', e => { if (e.target.id === 'nCustom') { const r = document.querySelector('input[name="nColor"][value="custom"]'); if (r) r.checked = true; } });
   document.addEventListener('change', e => { if (e.target.id === 'tellerMode') { AI.mode = e.target.value; setPref('teller', AI.mode); renderLog(); renderIdeas(); } });
+
+  /* ---------- right-click quick orders ---------- */
+  function quickItems(t) {
+    const S = st(), me = Game.force(t, 0), out = [];
+    if (!t.seen) return [['Explore beyond your borders', 'explore']];
+    if (t.owner === 0) {
+      out.push(['Visit citizens', `visit citizens of ${t.name}`], ['Raise 50 troops here', `recruit 50 in ${t.name}`], ['Raise maximum troops', `raise maximum soldiers in ${t.name}`]);
+      if (t.army.n) out.push(t.army.b ? ['Leave the bunkers', `leave bunkers ${t.name}`] : ['Bunker down', `bunker ${t.name}`]);
+      return out;
+    }
+    const hostile = t.owner < 0 || Game.dip(0, t.owner).war, near = t.nb.some(n => { const f = Game.force(S.terr[n], 0); return f && f.n - f.fresh >= 50; });
+    if (hostile && near) out.push(['Attack with all free soldiers', `attack ${t.name}`]);
+    if (t.owner < 0 && t.rebelOf == null && near && !(t.folk && t.folk.known)) out.push(['Offer them 40 money to join', `offer 40 money to ${t.name}`]);
+    out.push(['Send scouts', `scout ${t.name}`]);
+    if (t.owner > 0) out.push([`Meet ${S.civs[t.owner].leader.split(' ')[0]} of ${S.civs[t.owner].short}`, `meet ${S.civs[t.owner].short}`]);
+    if (me && me.n && t.owner > 0 && !hostile) out.push(['Talk to my commander', 'talk to my commander']);
+    return out.slice(0, 4);
+  }
+  function closeCtx() { const m = $('#ctx'); if (m) m.hidden = true; }
+  function openCtx(id, x, y) {
+    if (busy || scene || st().over) return;
+    const t = st().terr[id], m = $('#ctx');
+    sel = id; renderMap(); renderSheet();
+    m.innerHTML = `<div class="ctx-head">${esc(t.seen ? t.name : 'Unexplored land')}</div>` + quickItems(t).map(([label, cmd]) => `<button type="button" class="ctx-item" data-quick="${esc(cmd)}">${esc(label)}</button>`).join('');
+    m.hidden = false;
+    const r = m.getBoundingClientRect();
+    m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+    const first = m.querySelector('.ctx-item'); if (first) first.focus();
+  }
+  /* Quick orders are plain commands, carried out at once without asking the storyteller. */
+  function quick(cmd) {
+    closeCtx();
+    if (busy || scene || st().over) return;
+    Game.log('you', cmd);
+    const p = Story.parseOffline(cmd), fx = run(p ? p.actions : [], null);
+    if (fx.results.some(r => r.battle)) Sound.fx('clash');
+    save(); renderAll();
+    if (st().over) return showOver();
+    sceneQueue.push(...fx.open); nextScene();
+  }
+  document.addEventListener('contextmenu', e => { const land = e.target.closest && e.target.closest('.land'); if (!land) return; e.preventDefault(); openCtx(+land.dataset.sel, e.clientX, e.clientY); });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#ctx')) closeCtx(); }, true);
+  document.addEventListener('wheel', closeCtx, { passive: true });
 
   /* ---------- moving about the map ---------- */
   let suppressClick = false;
@@ -3769,6 +4112,7 @@ const Art = (function () {
     let drag = null, pinch = null;
     const world = (x, y) => { const p = svg.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(svg.getScreenCTM().inverse()); };
     svg.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (ptrs.size === 1) { const m = svg.getScreenCTM(); drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, k: m ? m.a : 1, moved: false }; }
       else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, w: view.w, c: world((a.x + b.x) / 2, (a.y + b.y) / 2) }; if (drag) drag.moved = true; }
