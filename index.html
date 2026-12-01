@@ -298,6 +298,7 @@ table.led th { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.0
   .scene::before, .scene::after, .card, .e-think::after { animation: none; }
   .land { transition: none; }
 }
+.warnline{display:block;margin-top:6px;color:#b5462f;font-weight:600}
 </style>
 </head>
 <body>
@@ -719,29 +720,65 @@ function makeGeometry(seed) {
     const A = c.pts[k], B = c.pts[(k + 1) % c.pts.length];
     if (Math.hypot(A[0] - B[0], A[1] - B[1]) > 14) { adj[i].add(j); adj[j].add(i); }
   }));
-  /* The shape of the land: a few overlapping hills of "landness", grown outward from the highest one. */
-  const blobs = [], nb = 3 + Math.floor(r() * 4);
-  for (let b = 0; b < nb; b++) blobs.push({ x: W * (0.18 + r() * 0.64), y: H * (0.18 + r() * 0.64), s: 150 + r() * 260, w: 0.6 + r() * 0.6 });
-  const stretch = 0.7 + r() * 0.6;
-  const field = p => blobs.reduce((a, b) => a + b.w * Math.exp(-(((p[0] - b.x) * stretch) ** 2 + ((p[1] - b.y) / stretch) ** 2) / (2 * b.s * b.s)), 0);
-  const score = sites.map(p => field(p) + r() * 0.22);
+  /* The shape of the land: grow a broad landmass of about 150 cells from a few overlapping hills of "landness",
+     then cut deep bays into it from the sea until 100 remain. The land left between the bays forms peninsulas and capes.
+     Shapes that still come out too round are thrown away. */
+  const cxm = W * (0.4 + r() * 0.2), cym = H * (0.4 + r() * 0.2);
+  const blobs = [{ x: cxm, y: cym, s: 260 + r() * 80, w: 1.1 }];
+  for (let k = 0; k < 2 + Math.floor(r() * 3); k++) blobs.push({ x: W * (0.2 + r() * 0.6), y: H * (0.2 + r() * 0.6), s: 150 + r() * 120, w: 0.75 + r() * 0.3 });
+  const field = p => blobs.reduce((a, b) => Math.max(a, b.w * Math.exp(-(((p[0] - b.x) ** 2 + (p[1] - b.y) ** 2) / (2 * b.s * b.s)))), 0);
+  const score = sites.map(p => field(p) + r() * 0.06);
   const inner = cells.map(c => !c.lab.includes(-1));
   const land = new Array(n).fill(false);
   let start = -1; for (let i = 0; i < n; i++) if (inner[i] && (start < 0 || score[i] > score[start])) start = i;
   land[start] = true; let count = 1;
-  const TARGET = 100;
-  while (count < TARGET) {
+  const TARGET = 100, GROW = 140 + Math.floor(r() * 10);
+  while (count < GROW) {
     let best = -1, bs = -1;
     for (let i = 0; i < n; i++) {
       if (land[i] || !inner[i]) continue;
       let touch = 0; adj[i].forEach(j => { if (land[j]) touch++; });
       if (!touch) continue;
-      const v = score[i] + touch * 0.04 + r() * 0.12;
+      const v = score[i] + touch * 0.02 + r() * 0.05;
       if (v > bs) { bs = v; best = i; }
     }
     if (best < 0) return { ok: false };
     land[best] = true; count++;
   }
+  const whole = (want) => { const first = land.indexOf(true), seen = new Set([first]), st2 = [first]; while (st2.length) { const x = st2.pop(); adj[x].forEach(y => { if (land[y] && !seen.has(y)) { seen.add(y); st2.push(y); } }); } return seen.size === want; };
+  const drop = i => { land[i] = false; if (i !== start && whole(count - 1)) { count--; return true; } land[i] = true; return false; };
+  /* Bays: from points spread around the coast, cut a tapering wedge toward the middle of the land. */
+  let mx = 0, my = 0; sites.forEach((p, i) => { if (land[i]) { mx += p[0]; my += p[1]; } }); mx /= count; my /= count;
+  const bays = 4 + Math.floor(r() * 3), b0 = r() * Math.PI * 2;
+  for (let k = 0; k < bays && count > TARGET; k++) {
+    const ang = b0 + k * (Math.PI * 2 / bays) + (r() - 0.5) * 0.7;
+    let mouth = -1, far = -1;   // the coastal cell farthest out along this direction
+    for (let i = 0; i < n; i++) if (land[i]) { const d = (sites[i][0] - mx) * Math.cos(ang) + (sites[i][1] - my) * Math.sin(ang); if (d > far) { far = d; mouth = i; } }
+    const ox = sites[mouth][0], oy = sites[mouth][1], len = far * (0.45 + r() * 0.35), wid = 55 + r() * 35;
+    const order = []; for (let i = 0; i < n; i++) if (land[i]) {
+      const vx = sites[i][0] - ox, vy = sites[i][1] - oy, along = -(vx * Math.cos(ang) + vy * Math.sin(ang)), side = Math.abs(-vx * Math.sin(ang) + vy * Math.cos(ang));
+      if (along > -20 && along < len && side < wid * (1 - along / (len * 1.15))) order.push([along, i]);
+    }
+    order.sort((x, y) => x[0] - y[0]);
+    for (const [, i] of order) { if (count <= TARGET) break; drop(i); }
+  }
+  /* Whatever is left over is worn away from random points of the coast. */
+  let g3 = 0;
+  while (count > TARGET && g3++ < 4000) {
+    /* Prefer the loosest stubs of land, so the leftover wear smooths the coast rather than fraying it. */
+    const cand = []; let few = 99;
+    for (let i = 0; i < n; i++) if (land[i] && i !== start && [...adj[i]].some(j => !land[j])) { let k = [...adj[i]].filter(j => land[j]).length; if (r() < 0.2) k = 0; if (k < few) { few = k; cand.length = 0; } if (k === few) cand.push(i); }
+    if (!drop(cand[Math.floor(r() * cand.length)]) && r() < 0.5) { const all = []; for (let i = 0; i < n; i++) if (land[i] && i !== start && [...adj[i]].some(j => !land[j])) all.push(i); drop(all[Math.floor(r() * all.length)]); }
+  }
+  if (count !== TARGET) return { ok: false };
+  /* Irregularity test: plenty of coastline, and the land fills well under three quarters of its outline. */
+  const coastN = cells.filter((c, i) => land[i] && c.lab.some(j => j < 0 || !land[j])).length;
+  const hull = (() => { const P = cells.filter((_, i) => land[i]).flatMap(c => c.pts).slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]); const cr = (o, a2, b2) => (a2[0] - o[0]) * (b2[1] - o[1]) - (a2[1] - o[1]) * (b2[0] - o[0]); const lo = [], up = [];
+    P.forEach(p => { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
+    P.slice().reverse().forEach(p => { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); });
+    const h = lo.slice(0, -1).concat(up.slice(0, -1)); let A2 = 0; h.forEach((p, i) => { const q2 = h[(i + 1) % h.length]; A2 += p[0] * q2[1] - q2[0] * p[1]; }); return Math.abs(A2) / 2; })();
+  const landArea = cells.reduce((a, c, i) => { if (!land[i]) return a; let A2 = 0; c.pts.forEach((p, k) => { const q2 = c.pts[(k + 1) % c.pts.length]; A2 += p[0] * q2[1] - q2[0] * p[1]; }); return a + Math.abs(A2) / 2; }, 0);
+  if (coastN < 50 || landArea / hull > 0.78) return { ok: false, why: 'too round', coastN, fill: landArea / hull };
   const idOf = new Array(n).fill(-1); let id = 0;
   for (let i = 0; i < n; i++) if (land[i]) idOf[i] = id++;
 
@@ -1321,7 +1358,14 @@ function defenceOf(t, armyN, armyQ, attacker, from) {
   const gStr = helpers.reduce((s, g) => s + g.n * g.q, 0);
   const capB = t.owner >= 0 && S.civs[t.owner].capital === t.id ? 1.15 : 1;
   const riv = from != null && riverBetween(from, t.id) ? RIVER_DEF : 1;
-  return { militia, bun, bunRaw, sieged, helpers, gStr, capB, riv, ter: T.def, strength: ((armyN == null ? t.army.n : armyN) * (armyQ == null ? t.army.q : armyQ) + gStr + militia) * T.def * bun * capB * riv };
+  const foes = enemyNeighbours(t), sur = foes >= 4 ? 0.75 : foes >= 3 ? 0.85 : 1;
+  return { militia, bun, bunRaw, sieged, helpers, gStr, capB, riv, foes, sur, ter: T.def, strength: ((armyN == null ? t.army.n : armyN) * (armyQ == null ? t.army.q : armyQ) + gStr + militia) * T.def * bun * capB * riv * sur };
+}
+/* Surrounded: a territory bordered by 3 or more territories of realms at war with its owner defends worse
+   (15% weaker with 3 such neighbours, 25% with 4 or more). */
+function enemyNeighbours(t) {
+  if (t.owner < 0) return 0;
+  return t.nb.filter(x => { const o = S.terr[x].owner; return o >= 0 && o !== t.owner && dip(t.owner, o).war; }).length;
 }
 function odds(sa, sd) { if (sd <= 0) return 1; const s = sa / (sa + sd); return clamp(s * s / (s * s + (1 - s) * (1 - s)), 0.06, 0.94); }
 function battle(ci, from, to, n) {
@@ -1354,7 +1398,7 @@ function battle(ci, from, to, n) {
   if (fa.sg && (win || fa.n < 50)) delete fa.sg;
   const att = ci === P ? 'your' : S.civs[ci].short + '\'s', defName = defOwner === P ? 'your' : defOwner < 0 ? (d.rebelOf != null ? 'the rebels\'' : 'the free militia\'s') : S.civs[defOwner].short + '\'s';
   const Att = att.charAt(0).toUpperCase() + att.slice(1);
-  const extras = [def.riv > 1 ? 'across a river' : '', def.sieged ? 'bunkers weakened by siege' : def.bun === 1.6 ? 'bunkered' : def.bun > 1 ? 'half dug-in' : '', def.ter > 1 ? TERRAINS[d.terrain].label.toLowerCase() : '', def.capB > 1 ? 'capital walls' : '', def.militia ? `${fmt(def.militia)} local militia` : ''].filter(Boolean).join(', ');
+  const extras = [def.riv > 1 ? 'across a river' : '', def.sur < 1 ? 'defenders surrounded by enemies' : '', def.sieged ? 'bunkers weakened by siege' : def.bun === 1.6 ? 'bunkered' : def.bun > 1 ? 'half dug-in' : '', def.ter > 1 ? TERRAINS[d.terrain].label.toLowerCase() : '', def.capB > 1 ? 'capital walls' : '', def.militia ? `${fmt(def.militia)} local militia` : ''].filter(Boolean).join(', ');
   let text;
   if (sd <= 0) text = `${Att} ${fmt(n)} soldiers march into undefended ${d.name} and raise their banner.`;
   else text = `Battle of ${d.name}: ${att} ${fmt(n)} ${qualityLabel(qa)} soldiers (level ${levelOf(qa)}) from ${a.name}${a.owner !== ci ? ' (allied land)' : ''} assault ${defName} ${fmt(defN)} ${qualityLabel(dq)} defenders (level ${levelOf(dq)})${gStart.length ? ', helped by ' + gStart.map(g => fmt(g.n) + ' of ' + (g.c === P ? 'your' : S.civs[g.c].short + '\'s') + ' soldiers').join(' and ') : ''}${extras ? ' (' + extras + ')' : ''}. Odds of success were ${Math.round(p * 100)}%. ` +
@@ -2344,7 +2388,7 @@ function commanderTopic(k) {
     return out.slice(0, 4).map(({ d, src, f }) => {
       if (!d.intel) return `${d.name} (${holder(d)}): we have no count of its garrison. Send scouts first.`;
       const sd = defenceOf(d, d.intel.n, 1, P, src.id).strength, need = Math.ceil(1.53 * sd / f.q / 10) * 10, can = f.n - f.fresh;
-      return `${d.name} (${holder(d)}, about ${fmt(d.intel.n)} defenders${d.intel.b === 2 ? ', bunkered' : ''}): for seven chances in ten we need about ${fmt(need)} soldiers from ${src.name}; ${fmt(can)} are free to march there, which gives ${Math.round(odds(can * f.q, sd) * 100)}%.${riverBetween(src.id, d.id) ? ' We would be attacking across a river.' : ''}${d.intel.b === 2 ? ' Besiege it first to blunt those bunkers.' : ''}${S.turn - d.intel.turn > 2 ? ' Our count is old.' : ''}`;
+      return `${d.name} (${holder(d)}, about ${fmt(d.intel.n)} defenders${d.intel.b === 2 ? ', bunkered' : ''}): for seven chances in ten we need about ${fmt(need)} soldiers from ${src.name}; ${fmt(can)} are free to march there, which gives ${Math.round(odds(can * f.q, sd) * 100)}%.${riverBetween(src.id, d.id) ? ' We would be attacking across a river.' : ''}${enemyNeighbours(d) >= 3 ? ' Its garrison is hemmed in on ' + enemyNeighbours(d) + ' sides, which weakens it.' : ''}${d.intel.b === 2 ? ' Besiege it first to blunt those bunkers.' : ''}${S.turn - d.intel.turn > 2 ? ' Our count is old.' : ''}`;
     });
   }
   if (k === 'battles') {
@@ -2710,7 +2754,7 @@ const Game = {
     return GEO.ok;
   },
   newGame, endTurn, playerAct, sceneOpen, resolvePending, citizenChoice, digest, counsel, warCounsel, willing, status, income, terrYield,
-  investCost, levelOf, botLines, archOf: c => (BOTS[c.bot] || {}).arch, riverBetween, RIVER_DEF, recruitInfo, recruitWhy, moodMult, force, canHost, courtReply, keepPromise, DILEMMAS, PROMISE_TEXT, besiegers, massing, revoltLimit, DIFF, FOLK_WANT, price, owned, dip, rel, loreOf, holder, relLabel, qualityLabel, bunkerLabel, armyTotal, power, enemiesOf, alliesOf, seasonName, findTerr, findCiv,
+  investCost, levelOf, botLines, archOf: c => (BOTS[c.bot] || {}).arch, riverBetween, RIVER_DEF, enemyNeighbours, recruitInfo, recruitWhy, moodMult, force, canHost, courtReply, keepPromise, DILEMMAS, PROMISE_TEXT, besiegers, massing, revoltLimit, DIFF, FOLK_WANT, price, owned, dip, rel, loreOf, holder, relLabel, qualityLabel, bunkerLabel, armyTotal, power, enemiesOf, alliesOf, seasonName, findTerr, findCiv,
   estimate, log, checkVictory, TERRAINS, STATUS_LABEL, COST, AREAS, RES, BOTS, PETITIONS, fmt, sg,
 };
 if (typeof module !== 'undefined') module.exports = Game;
@@ -3673,7 +3717,7 @@ const Art = (function () {
           <small>${T.def > 1 ? 'Defenders fight ' + Math.round((T.def - 1) * 100) + '% harder on this ground. ' : ''}${isCap ? 'Capital: +25% yields, stronger walls.' : ''}</small></div>
         ${mine ? `<div class="fact"><h4>Recruits this season</h4><p><b class="num">${fmt(Game.recruitInfo(t).cap)}</b> more can be raised</p><small>${esc(Game.recruitWhy(t))}.</small></div>` : ''}
         <div class="fact"><h4>Army</h4>${army}</div>
-        <div class="fact"><h4>Borders</h4><div class="nbs">${nbs}</div></div>
+        <div class="fact"><h4>Borders</h4><div class="nbs">${nbs}</div>${(() => { const f = Game.enemyNeighbours(t); return f >= 3 ? `<small class="warnline">Surrounded: ${f} bordering territories belong to enemies at war with ${t.owner === 0 ? 'you' : 'its owner'}, so its defence is ${f >= 4 ? '25' : '15'}% weaker.</small>` : ''; })()}</div>
       </div>
       <div class="ideas"><em>You could write:</em>${ideas.join('')}</div>`;
   }
@@ -3685,8 +3729,7 @@ const Art = (function () {
     if (tab === 'realm') {
       const inc = Game.income(0), cls = v => v < 0 ? 'neg' : 'pos';
       const eff = { agriculture: '+12% food', education: '+4% everything', production: '+12% materials', military: '+15% weapons' };
-      el.innerHTML = `<div><h3>${esc(me.name)}</h3><p class="lore">${esc(Game.loreOf(0).join(' '))}</p><small>Difficulty: ${Game.DIFF[S.diff].label}. Famed for ${esc(me.lore.famed)}: +15% ${me.lore.res} from every territory.</small></div>
-        <div><h3>Treasury</h3><table class="led"><tr><th></th><th>In store</th><th>Each turn</th></tr>
+      el.innerHTML = `<div><h3>Treasury</h3><table class="led"><tr><th></th><th>In store</th><th>Each turn</th></tr>
           ${Game.RES.map(k => `<tr><td>${k.charAt(0).toUpperCase() + k.slice(1)}</td><td>${fmt(me.res[k])}</td><td class="${cls(inc[k])}">${sg(inc[k])}</td></tr>`).join('')}</table>
           <small>Includes ${sg(inc.tradeMoney)} money from trade agreements, ${sg(-inc.upkeepMoney)} money in soldiers' pay and ${sg(-inc.upkeepFood)} food in rations.</small></div>
         <div><h3>Taxes</h3><p>The tax rate is <b class="num">${me.tax}%</b>.</p><small>Higher taxes bring more money but slow the farms and sour the people. You may change the rate once a turn, anywhere from 5% to 50%.</small></div>
@@ -3703,7 +3746,7 @@ const Art = (function () {
     } else if (tab === 'courts') {
       const met = S.civs.filter(c => c.id !== 0 && c.met), unmet = S.civs.filter(c => c.id !== 0 && !c.met && c.alive).length;
       const held = S.terr.filter(t => t.owner === 0 || (t.owner > 0 && Game.dip(0, t.owner).pact)).length;
-      el.innerHTML = `<div><h3>The world</h3><p>You and your pact allies hold <b class="num">${held}</b> of <b class="num">${S.terr.length}</b> territories.</p><small>Hold them all, alone or with allies, and the game is won.</small></div>` +
+      el.innerHTML = `<div><h3>${esc(me.name)}</h3><p class="lore">${esc(Game.loreOf(0).join(' '))}</p><small>Famed for ${esc(me.lore.famed)}: +15% ${me.lore.res} from every territory.</small></div><div><h3>The world</h3><p>You and your pact allies hold <b class="num">${held}</b> of <b class="num">${S.terr.length}</b> territories.</p><small>Hold them all, alone or with allies, and the game is won.</small></div>` +
         (met.length ? '' : '<p class="hint">You have met no other rulers yet. Explore, and they will find you.</p>') +
         met.map(c => {
           if (!c.alive) return `<div class="court gone"><div class="mini">${Art.rulerOf(c, Game.archOf(c))}</div><h4>${esc(c.name)}</h4><div class="ruler">Destroyed</div></div>`;
@@ -3928,7 +3971,7 @@ const Art = (function () {
       <p>The objective of the game is to expand your kingdom through a combination of trade, diplomacy, and war. Think of it as a crossover between Catan and Risk.</p>
       <p>You start as the ruler of a small kingdom on a wide continent. Each turn your territories yield money, food, materials and weapons. Make sure your citizens are happy or they may revolt. Spend resources as you like, talk to whoever you like, then press <b>End turn</b> and the other kingdoms (controlled by the computer) will make their moves.</p>
       <p>At any time, click <b>How to play</b> for more detailed instructions.</p>
-      <div class="row">${kind === 'first' ? '<button class="btn primary" type="button" data-setup>Set up my kingdom</button><button class="btn" type="button" data-close>Start playing</button>' : '<button class="btn primary" type="button" data-close>Begin</button>'}<button class="btn" type="button" data-help>How to play</button></div></div>`);
+      <div class="row">${kind === 'first' ? '<button class="btn primary" type="button" data-setup>Set up my kingdom</button><button class="btn" type="button" data-close>Start playing</button>' : '<button class="btn primary" type="button" data-newsetup>Continue to game settings</button><button class="btn" type="button" data-close>Cancel</button>'}<button class="btn" type="button" data-help>How to play</button></div></div>`);
   }
   function showHelp() {
     const cap = esc(st().terr[st().civs[0].capital].name);
@@ -3940,7 +3983,8 @@ const Art = (function () {
       <ul><li>Drag the map to move it; scroll or pinch to zoom. Click a territory for its details, or right-click it for quick orders.</li>
       <li>Every game draws a new continent of 100 territories. The little picture on each territory shows its country: grassland, river valley, coast, forest, jungle, hills, mountains, steppe, desert or marsh. Rough country (forest, jungle, hills, mountains, marsh) is easier to defend.</li>
       <li><b>Mountain ranges</b> (rows of peaks along a border) cannot be crossed at all. Armies must go round, or through a pass where the peaks break off.</li>
-      <li><b>Rivers</b> run along borders down to the sea. Attacking across a river is harder: the defenders count 25% stronger. Lakes are simply water; no one crosses them.</li></ul>
+      <li><b>Rivers</b> run along borders down to the sea. Attacking across a river is harder: the defenders count 25% stronger. Lakes are simply water; no one crosses them.</li>
+      <li><b>Surrounded</b> territories defend worse: if 3 bordering territories belong to realms at war with the owner, its defence drops 15%; with 4 or more, 25%. Close in from several sides before you strike, and don't leave your own lands encircled.</li></ul>
       <h3>Your realm</h3>
       <ul><li><b>Taxes</b> bring money but slow food production and anger people.</li>
       <li><b>Investments</b> cost money and raise output for good: agriculture (food), production (materials), military (weapons), education (a little of everything).</li>
@@ -4032,12 +4076,13 @@ const Art = (function () {
     if ((el = q('[data-meet]'))) { if (busy || scene || st().over) return; sceneQueue.push(JSON.parse(el.dataset.meet)); nextScene(); return; }
     if (q('[data-close]')) { closeModal(); return; }
     if (q('[data-cmds]')) { showCommands(); return; }
-    if (q('[data-new]')) { showNew(false); return; }
+    if (q('[data-new]')) { showIntro('new'); return; }
+    if (q('[data-newsetup]')) { showNew(false); return; }
     if (q('#scClose')) { closeScene(); return; }
     if (q('#btnEnd')) { endTurn(); return; }
     if (q('#btnHelp') || q('[data-help]')) { showHelp(); return; }
     if (q('[data-setup]')) { showNew(true); return; }
-    if (q('#btnNew')) { showNew(false); return; }
+    if (q('#btnNew')) { showIntro('new'); return; }
   });
   document.addEventListener('submit', e => {
     e.preventDefault();
@@ -4048,7 +4093,7 @@ const Art = (function () {
       const dsel = document.querySelector('input[name="nDiff"]:checked'), diff = dsel ? dsel.value : 'knight';
       const color = readable(picked ? (picked.value === 'custom' ? $('#nCustom').value : picked.value) : '#d4a94a');
       closeModal(); scene = null; sceneQueue.length = 0; renderScene();
-      Game.newGame({ realm, ruler, color, diff }); intro(); sel = st().civs[0].capital; save(); applyColor(); renderAll(); homeView(); showIntro('new');
+      Game.newGame({ realm, ruler, color, diff }); intro(); sel = st().civs[0].capital; save(); applyColor(); renderAll(); homeView(); closeModal();
     }
   });
   document.addEventListener('keydown', e => {
